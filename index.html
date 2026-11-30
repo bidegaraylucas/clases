@@ -583,6 +583,8 @@ async function syncToSupabase(){
   }catch(err){console.error('Supabase sync error:',err);return {ok:false,error:err};}
 }
 async function save(){
+  // Todos los formularios cierran al confirmar Guardar antes de esperar la sincronización remota.
+  closeModal();
   appSaveInProgress++;
   try{
     const previousData=JSON.parse(localStorage.getItem(KEY)||'null');
@@ -1813,7 +1815,8 @@ async function syncFixedSchedulesToGoogle(){
     const page=await googleApi(`calendars/${encodeURIComponent(googleCalendarId)}/events?${qs}`);
     for(const ev of (page.items||[])){
       const pp=ev.extendedProperties?.private||{};
-      if(pp.mis_clases==='1' && pp.kind==='fixed') existingFixed.set(ev.id,ev);
+      // Incluye series de versiones anteriores de la app para poder retirar horarios obsoletos.
+      if((pp.mis_clases==='1' && pp.kind==='fixed') || ev.description==='Horario fijo de Mis Clases') existingFixed.set(ev.id,ev);
     }
     pageToken=page.nextPageToken||'';
   }while(pageToken);
@@ -1877,6 +1880,7 @@ async function syncFixedSchedulesToGoogle(){
 
     // Intentamos reutilizar un evento ya existente que corresponda al mismo grupo.
     let eventId=oldMap[groupKey]||null;
+    if(eventId&&(!existingFixed.has(eventId)||usedIds.has(eventId)))eventId=null;
     if(!eventId){
       for(const [id,ev] of existingFixed){
         if(usedIds.has(id))continue;
