@@ -1840,6 +1840,15 @@ async function syncFixedSchedulesToGoogle(){
       if(!h.fromDate||!h.toDate)continue;
       const boundedEnd=currentScheduleFrom&&h.toDate>currentScheduleFrom?currentScheduleFrom:h.toDate;
       if(h.fromDate>=boundedEnd)continue;
+      // Si el horario cambió antes de su primer día semanal dentro del período,
+      // no debe crearse una serie: Google igual conserva la fecha inicial aunque
+      // el RRULE UNTIL haya quedado antes de esa primera ocurrencia.
+      const historyDays=Array.isArray(h.days)?h.days.map(Number):[];
+      let hasOccurrence=false;
+      for(let cursor=new Date(h.fromDate+'T12:00:00');cursor<new Date(boundedEnd+'T12:00:00');cursor.setDate(cursor.getDate()+1)){
+        if(historyDays.includes((cursor.getDay()+6)%7)){hasOccurrence=true;break;}
+      }
+      if(!hasOccurrence)continue;
       addScheduleGroup(st,{active:true,days:h.days,time:h.time,duration:h.duration},h.fromDate,boundedEnd);
     }
     if(isStudentPausedForMonth(st))continue;
