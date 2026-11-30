@@ -492,11 +492,12 @@ function recoveryNote(note,rainId,allocations){
 function pendingHours(x){const completed=(data.classes||[]).filter(c=>c.student===x.name&&isRecoveryCompleted(c)).reduce((sum,c)=>sum+Number(c.duration||0),0);return Math.max(0,Number(x.rainHours||0)-Number(x.recoveredHours||0)-completed);}
 function fixedOccurrences(y,m){let out=[];let last=new Date(y,m+1,0).getDate();data.students.forEach(st=>{if(isStudentPausedForMonth(st,`${y}-${String(m+1).padStart(2,'0')}`))return;for(const v of fixedScheduleVersions(st)){const sch=v.schedule;if(!sch?.active||!sch.time)continue;let days=sch.days||[];for(let d=1;d<=last;d++){let dt=new Date(y,m,d),dow=(dt.getDay()+6)%7,date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!days.map(Number).includes(dow)||date<v.from||(v.to&&date>=v.to)||(st.startDate&&date<st.startDate))continue;let fixedId='fixed-'+st.id+'-'+v.index+'-'+date,override=(data.fixedOverrides||[]).find(x=>String(x.fixedOccurrenceId||'')===fixedId),suspended=(data.rain||[]).some(r=>String(r.fixedOccurrenceId||'')===fixedId),cancelled=(data.cancellations||[]).some(r=>String(r.fixedOccurrenceId||'')===fixedId),exists=data.classes.some(c=>c.date===date&&c.time===sch.time&&c.student===st.name);if(!exists&&!suspended&&!cancelled&&override?.status!=='moved')out.push({id:fixedId,student:st.name,date,time:sch.time,duration:Number(sch.duration||1),status:'Fija',note:'Horario fijo'});}}});return out;}function fixedOccurrencesRange(studentName,days=60,pastDays=31){let out=[];let start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-pastDays);for(let i=0;i<days+pastDays;i++){let dt=new Date(start);dt.setDate(start.getDate()+i);let y=dt.getFullYear(),m=dt.getMonth(),d=dt.getDate();for(const c of fixedOccurrences(y,m)){if(c.student===studentName&&c.date===`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`)out.push(c)}}return out;}let viewDate=new Date(new Date().getFullYear(),new Date().getMonth(),1);function isUuid(v){return typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)}
 function newUuid(){return crypto.randomUUID()}
+async function runLimited(items,limit,worker){let next=0;const tasks=Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const index=next++;await worker(items[index],index)}});await Promise.all(tasks)}
 async function syncToSupabase(){
   if(!currentSession) return {ok:false};
   try{
     // 1) Alumnos: Supabase is the source of truth for persistent fields.
-    for(const st of data.students){
+    await runLimited(data.students,3,async st=>{
       if(!isUuid(st.id)) st.id=newUuid();
       const row={
         id:st.id,nombre:st.name,edad:Number(st.age)||null,nivel:st.level||null,
@@ -520,26 +521,26 @@ async function syncToSupabase(){
         if(activeOld.length){const {error}=await supabaseClient.from('horarios_fijos').update({activo:false}).eq('alumno_id',st.id).eq('activo',true);if(error)throw error;}
         for(const f of uniqueWanted){const hrow={alumno_id:st.id,dia_semana:f.day,hora:f.time,duracion_minutos:f.duration,activo:true};const {error}=await supabaseClient.from('horarios_fijos').insert(hrow);if(error)throw error;}
       }
-    }
+    });
 
     // 2) Clases
-    for(const c of data.classes){
+    await runLimited(data.classes,3,async c=>{
       if(!isUuid(c.id)) c.id=newUuid();
-      const st=data.students.find(x=>x.name===c.student); if(!st) continue;
+      const st=data.students.find(x=>x.name===c.student); if(!st)return;
       const tipo=(isRecoveryClass(c)||c.status==='recuperacion')?'recuperacion':'individual';
       const estado=(c.status==='Lluvia'||c.status==='suspendida')?'suspendida':(c.status==='Cancelada'||c.status==='cancelada')?'cancelada':(c.status==='Recuperada'||c.status==='realizada')?'realizada':'programada';
       const notas=c.plannedRecovery?recoveryNote(c.note,c.recoveryRainId,c.recoveryRainAllocations):c.note||null;
       const {error}=await supabaseClient.from('clases').upsert({id:c.id,alumno_id:st.id,fecha:c.date,hora:c.time||'00:00',duracion_minutos:Math.round(Number(c.duration||1)*60),tipo,estado,notas},{onConflict:'id'});
       if(error) throw error;
-    }
+    });
 
     // 3) Pagos
-    for(const pay of data.payments){
+    await runLimited(data.payments,3,async pay=>{
       if(!isUuid(pay.id)) pay.id=newUuid();
-      const st=data.students.find(x=>x.name===pay.student); if(!st) continue;
+      const st=data.students.find(x=>x.name===pay.student); if(!st)return;
       const {error}=await supabaseClient.from('pagos').upsert({id:pay.id,alumno_id:st.id,monto:Number(pay.amount||0),fecha:pay.date||new Date().toISOString().slice(0,10),concepto:pay.type||null,estado:'pagado'},{onConflict:'id'});
       if(error) throw error;
-    }
+    });
 
     // 4) Planes: borrar de Supabase las planificaciones quitadas en la app.
     for(const pl of data.plans)if(!isUuid(pl.id))pl.id=newUuid();
@@ -551,20 +552,20 @@ async function syncToSupabase(){
       const {error}=await supabaseClient.from('planes').delete().in('id',removedPlanIds);
       if(error)throw error;
     }
-    for(const pl of data.plans){
+    await runLimited(data.plans,3,async pl=>{
       const {error}=await supabaseClient.from('planes').upsert({id:pl.id,nombre:pl.title||'Plan',descripcion:pl.student||null,situacion:pl.situation||null,objetivo_tactico:pl.tactical||null,herramienta_tecnica:pl.technical||null,elemento_control:pl.control||null,principio_biomecanico:pl.bio||null,notas:serializePlanNotes(pl)},{onConflict:'id'});
       if(error) throw error;
-    }
+    });
     // 5) Tarifas
     const rateRows=[
       {tipo:'por_clase',nombre:'Pago por clase',precio:Number(data.rates.class||0),activa:true},
       {tipo:'mensual_individual',nombre:'Individual mensual',precio:Number(data.rates.individual||0),activa:true},
       {tipo:'mensual_grupal',nombre:'Grupal mensual',precio:Number(data.rates.group||0),activa:true}
     ];
-    for(const r of rateRows){
+    await runLimited(rateRows,3,async r=>{
       const {error}=await supabaseClient.from('tarifas').upsert(r,{onConflict:'tipo'});
       if(error) throw error;
-    }
+    });
 
     // 6) Suspensiones por lluvia. La fuente completa es configuración para conservar
     // la ocurrencia fija, el horario y la clase original sin crear duplicados en clases.
@@ -1834,8 +1835,12 @@ async function syncFixedSchedulesToGoogle(){
     }
   };
   for(const st of data.students){
+    const currentScheduleFrom=st.fixedScheduleStartDate||localDateKey();
     for(const h of (data.fixedScheduleHistory||[]).filter(x=>String(x.studentId)===String(st.id))){
-      addScheduleGroup(st,{active:true,days:h.days,time:h.time,duration:h.duration},h.fromDate,h.toDate);
+      if(!h.fromDate||!h.toDate)continue;
+      const boundedEnd=currentScheduleFrom&&h.toDate>currentScheduleFrom?currentScheduleFrom:h.toDate;
+      if(h.fromDate>=boundedEnd)continue;
+      addScheduleGroup(st,{active:true,days:h.days,time:h.time,duration:h.duration},h.fromDate,boundedEnd);
     }
     if(isStudentPausedForMonth(st))continue;
     for(const sch of studentSchedules(st))addScheduleGroup(st,sch,st.fixedScheduleStartDate||st.startDate||'');
