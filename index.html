@@ -386,7 +386,7 @@ body.dark .home-student:hover,body.theme-pastel .home-student:hover,body.dark .h
 .home-student-overview .home-detail-row{min-height:42px}
 .recovery-class-state{min-width:210px;max-width:280px}
 @media(max-width:560px){.recovery-class-state{width:100%;max-width:none}}</style></head><body><div id="authGate"><div id="authCard"><h2>Mis Clases</h2><div class="sub">Iniciá sesión para acceder a tus clases.</div><form id="authForm"><input id="authEmail" type="email" placeholder="Email" autocomplete="email" required><input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password" required><div id="authError"></div><button class="btn" type="submit">Iniciar sesión</button><div id="authLoading">Comprobando sesión…</div></form></div></div><div class="app"><header><div><h1>Mis Clases</h1></div><button class="btn secondary" onclick="openModal('settings')"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M19 13.5a7.7 7.7 0 0 0 0-3l2-1.2-2-3.4-2.2 1a7.7 7.7 0 0 0-2.6-1.5L14 3h-4l-.2 2.4a7.7 7.7 0 0 0-2.6 1.5L5 5.9 3 9.3l2 1.2a7.7 7.7 0 0 0 0 3l-2 1.2 2 3.4 2.2-1a7.7 7.7 0 0 0 2.6 1.5L10 21h4l.2-2.4a7.7 7.7 0 0 0 2.6-1.5l2.2 1 2-3.4-2-1.2Z"></path></svg></button></header><main>
-<section id="home" class="screen active"><div class="grid" id="stats"></div><div class="section" id="homeArrearsSection" hidden><div class="sectionhead"><div><h2>Pagos pendientes de meses anteriores</h2><div class="sub">Avisos de meses anteriores que todavía no se cobraron.</div></div></div><div id="homeArrearsList" class="list"></div></div><div class="section"><div class="sectionhead"><div><h2>Alumnos</h2><div class="sub">Cada ficha reúne horarios, pagos y recuperaciones.</div></div><div class="actions" style="margin:0"><button class="btn small secondary" onclick="openModal('activity')">+ Escuelita</button><button class="btn small" onclick="openModal('student')">+ Alumno</button></div></div><details class="home-list-disclosure" id="homeStudentDisclosure"><summary><b>Lista de alumnos</b><span class="disclosure-count" id="homeStudentCount">0 alumnos</span></summary><div class="home-list-content"><div class="toolbar home-student-toolbar"><input class="search" id="homeStudentSearch" placeholder="Buscar alumno..." oninput="renderHomeStudents()"><label class="home-month-filter"><span>Mes</span><input type="month" id="homeClassesMonth" value="" onchange="renderHomeStudents()" aria-label="Mes de clases"></label></div><div id="homeStudentList" class="list"></div></div></details></div><div class="section"><details class="home-list-disclosure" id="homeDebtDisclosure"><summary><b>Horas por recuperar</b><span class="disclosure-count" id="homeDebtCount">0 h</span></summary><div class="home-list-content" id="homeDebt"></div></details></div><div class="section" id="homeActivities"></div></section>
+<section id="home" class="screen active"><div class="grid" id="stats"></div><div class="section" id="homeArrearsSection" hidden><div class="sectionhead"><div><h2>Pagos pendientes de meses anteriores</h2><div class="sub">Avisos de meses anteriores que todavía no se cobraron.</div></div></div><div id="homeArrearsList" class="list"></div></div><div class="section"><div class="sectionhead"><div><h2>Alumnos</h2><div class="sub">Cada ficha reúne horarios, pagos y recuperaciones.</div></div><div class="actions" style="margin:0"><button class="btn small secondary" onclick="openModal('activity')">+ Escuelita</button><button class="btn small" onclick="openModal('student')">+ Alumno</button></div></div><details class="home-list-disclosure" id="homeStudentDisclosure"><summary><b>Lista de alumnos</b><span class="disclosure-count" id="homeStudentCount">0 alumnos</span></summary><div class="home-list-content"><div class="toolbar home-student-toolbar"><input class="search" id="homeStudentSearch" placeholder="Buscar alumno..." oninput="renderHomeStudents()"><label class="home-month-filter"><span>Mes</span><input type="month" id="homeClassesMonth" value="" onchange="renderHomeStudents()" aria-label="Mes de clases"></label></div><div id="homeStudentList" class="list"></div></div></details></div><div class="section"><details class="home-list-disclosure" id="homeDebtDisclosure"><summary><b>Horas por recuperar</b><span class="disclosure-count" id="homeDebtCount">0 h</span></summary><div class="home-list-content" id="homeDebt"></div></details></div><div class="section" id="homeSeasonal"></div><div class="section" id="homeActivities"></div></section>
 <section id="students" class="screen"><div class="sectionhead"><div><h2>Mi semana</h2><div class="sub">Agenda semanal de clases</div></div></div><div class="week-toolbar"><button class="btn secondary small" onclick="changeClassWeek(-1)" aria-label="Semana anterior">‹</button><b id="classWeekTitle"></b><span class="muted" id="classWeekRange"></span><button class="btn secondary small" onclick="changeClassWeek(1)" aria-label="Semana siguiente">›</button><button class="btn small" onclick="goToCurrentWeek()">Hoy</button></div><div id="classWeekDays" class="week-days"></div><div class="class-list-date selected-day-title" id="classWeekDayTitle"></div><div id="classWeekList" class="list"></div></section>
 <section id="studentDetail" class="screen"><div class="sectionhead"><button class="btn secondary small" onclick="backToStudents()">‹ Agenda</button><div id="studentDetailTitle"></div></div><div id="studentDetailBody"></div></section>
 <section id="money" class="screen"><div class="sectionhead"><div><h2>Finanzas</h2><div class="sub">Tarifas y movimientos registrados</div></div><button class="btn small" onclick="openModal('payment')">+ Pago</button></div><div class="section"><div class="sectionhead"><h2>Tarifas</h2><button class="btn small secondary" onclick="openModal('rates')">Editar</button></div><div id="ratesBox"></div></div><div class="section"><h2 style="margin-bottom:11px">Movimientos</h2><div id="paymentsList"></div></div></section>
@@ -887,6 +887,7 @@ function renderHome(){
  const debt=document.getElementById('homeDebt');
  if(debt)debt.innerHTML=debts.length?debts.map(x=>'<button class="card row between debt-summary home-debt-card" type="button" onclick="openRainDebtOverview(&quot;'+escapePlanText(x.primary.id)+'&quot;)"><span><b>'+escapePlanText(x.label)+'</b><span class="muted">'+(x.group?'Suspensión grupal · ver recuperación':'Ver suspensiones pendientes')+'</span></span><b class="debt-hours">'+x.hours+' h</b></button>').join(''):'<div class="card empty">No hay horas pendientes de recuperar.</div>';
  const debtCount=document.getElementById('homeDebtCount');if(debtCount)debtCount.textContent=pendingTotal+' '+(pendingTotal===1?'h':'h');if(debtDisclosure)debtDisclosure.open=debtWasOpen;
+ renderSeasonalManager();
  renderActivityManager();
 }
 
@@ -934,6 +935,15 @@ function classListOccurrences(pastDays=7,futureDays=45,month=null){
    }
   }
  }
+ // Mantener visibles las clases suspendidas/canceladas aunque ya no exista
+ // una versión histórica de horario fijo que las genere.
+ const addMissingFixedStatuses=(records,status)=>{for(const r of records||[]){
+  if(!r.fixedOccurrenceId||!r.date||r.date<`${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`||r.date>`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`)continue;
+  const id=String(r.fixedOccurrenceId);if(out.some(x=>String(x.id)===id))continue;
+  const st=data.students.find(x=>String(x.id)===String(r.fixedStudentId||''))||data.students.find(x=>String(x.name)===String(r.student||''));if(!st)continue;
+  out.push({id,student:st.name,studentId:st.id,date:r.date,time:String(r.fixedTime||r.time||'').slice(0,5),duration:Number(r.duration||r.hours||1),status,note:r.note||(status==='Lluvia'?'Suspendida por lluvia':'Cancelada por el alumno'),fixed:true});
+ }};
+ addMissingFixedStatuses(data.rain,'Lluvia');addMissingFixedStatuses(data.cancellations,'Cancelada');
  for(const c of data.classes){if(!c.date||c.date<`${start.getFullYear()}-${String(start.getMonth()+1).padStart(2,'0')}-${String(start.getDate()).padStart(2,'0')}`||c.date>`${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`)continue;const groupNames=String(c.note||'').match(/^\[Grupo:([^\]]+)\]/)?.[1]?.split(' + ').map(x=>x.trim()).filter(Boolean)||[c.student];for(const memberName of groupNames){const st=data.students.find(x=>x.name===memberName);out.push({...c,student:memberName,studentId:st?.id||null,fixed:false});}}
  return out.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
 }
@@ -1155,14 +1165,13 @@ function renderActivityManager(){
  const cards=activities.map(a=>{const next=items.filter(x=>x.activityId===a.id);return '<div class="card"><div class="row between"><div><b>'+escapePlanText(a.name)+'</b><div class="muted">'+(a.days||[]).map(d=>['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'][Number(d)]).join(' + ')+' · '+escapePlanText(a.time||'')+' · '+Number(a.duration||0)+' h · '+money(a.amount)+'</div></div><div class="actions" style="margin:0"><button class="btn secondary small" onclick="openModal(\'activity\',\''+escapePlanText(a.id)+'\')">Editar</button><button class="btn secondary small student-delete" onclick="deleteActivity(\''+escapePlanText(a.id)+'\')">Eliminar</button></div></div>'+next.map(o=>'<div class="row between home-activity-occurrence"><div><b>'+escapePlanText(o.date.split('-').reverse().join('/'))+'</b><div class="muted">'+escapePlanText(o.time||'')+' · '+escapePlanText(o.status)+(o.status==='Me necesitaron'||o.status==='Me pagaron'?' · '+money(o.amount):'')+'</div></div><div class="actions" style="margin:0"><button class="btn small activity-option '+(o.status==='Me necesitaron'?'selected':'')+'" onclick="activityNeeded(\''+escapePlanText(a.id)+'\',\''+escapePlanText(o.date)+'\')">Me necesitaron</button><button class="btn small activity-option '+(o.status==='No me necesitaron'?'selected':'')+'" onclick="activityNotNeeded(\''+escapePlanText(a.id)+'\',\''+escapePlanText(o.date)+'\')">No me necesitaron</button><button class="btn small activity-option '+(o.status==='Me pagaron'?'selected':'')+'" onclick="activityPaid(\''+escapePlanText(a.id)+'\',\''+escapePlanText(o.date)+'\')">Me pagaron</button></div></div>').join('')+'</div>'}).join('');
  el.innerHTML='<details class="home-list-disclosure" id="homeActivityDisclosure"><summary><b>Escuelita</b></summary><div class="home-list-content">'+(cards||'<div class="card empty">Todavía no hay actividades de escuelita.</div>')+'</div></details>';
  const disclosure=el.querySelector('#homeActivityDisclosure');if(disclosure)disclosure.open=wasOpen;
- renderSeasonalManager();
 }
 function renderSeasonalManager(){
- const el=document.getElementById('homeActivities');if(!el)return;
+ const el=document.getElementById('homeSeasonal');if(!el)return;
  const list=(data.seasonalClasses||[]).slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  const open=!!el.querySelector('#seasonalDisclosure')?.open;
- const cards=list.map(x=>'<div class="card seasonal-card"><div class="row between"><div><b>'+escapePlanText(new Date(x.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</b><div class="muted">'+escapePlanText(x.time)+' · '+Number(x.duration)+' h · '+money(x.ratePerHour)+'/h · Total '+money(Number(x.duration)*Number(x.ratePerHour))+'</div><div class="muted">'+(x.paid?'Pagado':'Pendiente')+'</div></div><div class="actions" style="margin:0"><button class="btn small '+(x.paid?'secondary':'')+'" onclick="toggleSeasonalPaid(\''+escapePlanText(x.id)+'\')">'+(x.paid?'Deshacer pago':'Marcar pagado')+'</button><button class="btn secondary small" onclick="openModal(\'seasonal\',\''+escapePlanText(x.id)+'\')">Editar</button><button class="btn secondary small student-delete" onclick="deleteSeasonalClass(\''+escapePlanText(x.id)+'\')">Eliminar</button></div></div></div>').join('');
- el.innerHTML=el.innerHTML+'<details class="home-list-disclosure" id="seasonalDisclosure"><summary><b>Colonia + pretemporada</b></summary><div class="home-list-content"><div class="row between"><span class="muted">Cargá cada jornada y su tarifa por hora.</span><button class="btn small" onclick="openModal(\'seasonal\',\'\')">+ Agregar jornada</button></div>'+(cards||'<div class="card empty">Todavía no hay jornadas cargadas.</div>')+'</div></details>';
+ const cards=list.map(x=>{const notNeeded=x.status==='not_required'||x.notRequired===true;return '<div class="card seasonal-card"><div class="row between"><div><b>'+escapePlanText(new Date(x.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</b><div class="muted">'+escapePlanText(x.time)+' · '+Number(x.duration)+' h · '+money(x.ratePerHour)+'/h · Total '+money(Number(x.duration)*Number(x.ratePerHour))+'</div><div class="muted">'+(notNeeded?'No me necesitaron ese día · no aparece en Calendar':(x.paid?'Pagado':'Pendiente'))+'</div></div><div class="actions" style="margin:0"><button class="btn small activity-option '+(notNeeded?'selected':'secondary')+'" onclick="toggleSeasonalNeed(\''+escapePlanText(x.id)+'\')">'+(notNeeded?'Reactivar jornada':'No me necesitaron')+'</button><button class="btn small '+(x.paid?'secondary':'')+'" '+(notNeeded?'disabled ':'')+'onclick="toggleSeasonalPaid(\''+escapePlanText(x.id)+'\')">'+(x.paid?'Deshacer pago':'Marcar pagado')+'</button><button class="btn secondary small" onclick="openModal(\'seasonal\',\''+escapePlanText(x.id)+'\')">Editar</button><button class="btn secondary small student-delete" onclick="deleteSeasonalClass(\''+escapePlanText(x.id)+'\')">Eliminar</button></div></div></div>'}).join('');
+ el.innerHTML='<details class="home-list-disclosure" id="seasonalDisclosure"><summary><b>Colonia + pretemporada</b></summary><div class="home-list-content"><div class="row between"><span class="muted">Cargá cada jornada y su tarifa por hora.</span><button class="btn small" onclick="openModal(\'seasonal\',\'\')">+ Agregar jornada</button></div>'+(cards||'<div class="card empty">Todavía no hay jornadas cargadas.</div>')+'</div></details>';
  const d=el.querySelector('#seasonalDisclosure');if(d)d.open=open;
 }
 async function saveSeasonalClass(e,id){
@@ -1173,7 +1182,8 @@ async function saveSeasonalClass(e,id){
  Object.assign(item,{date,time,duration,ratePerHour:rate});
  closeModal();renderAll();await save();
 }
-async function toggleSeasonalPaid(id){const x=(data.seasonalClasses||[]).find(r=>String(r.id)===String(id));if(!x)return;x.paid=!x.paid;renderAll();await save()}
+async function toggleSeasonalPaid(id){const x=(data.seasonalClasses||[]).find(r=>String(r.id)===String(id));if(!x||x.status==='not_required')return;x.paid=!x.paid;renderAll();await save()}
+async function toggleSeasonalNeed(id){const x=(data.seasonalClasses||[]).find(r=>String(r.id)===String(id));if(!x)return;x.status=x.status==='not_required'?'scheduled':'not_required';renderAll();await save()}
 async function deleteSeasonalClass(id){
  const x=(data.seasonalClasses||[]).find(r=>String(r.id)===String(id));if(!x)return;
  if(!confirm('¿Eliminar esta jornada de Colonia + pretemporada?'))return;
@@ -1188,6 +1198,10 @@ async function syncSeasonalToGoogle(){
   if(!x.date||!x.time)continue;
   const dt=googleDateTime(x.date,x.time,Number(x.duration||1)),body={summary:'Colonia + pretemporada',description:(x.paid?'Pagado':'Pendiente')+' · '+money(Number(x.ratePerHour||0))+' por hora · '+Number(x.duration||1)+' h · Total '+money(Number(x.ratePerHour||0)*Number(x.duration||1)),start:{dateTime:dt.start,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone},end:{dateTime:dt.end,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone},extendedProperties:{private:{mis_clases:'1',kind:'seasonal',seasonal_id:String(x.id)}}};
   const existing=eventsById.get(String(x.id));let id=x.googleEventId||existing?.id||null;
+  if(x.status==='not_required'||x.notRequired===true){
+   if(id){try{await googleApi('calendars/'+encodeURIComponent(googleCalendarId)+'/events/'+encodeURIComponent(id),{method:'DELETE'})}catch(e){if(!isGoogleMissingResource(e))throw e}}
+   x.googleEventId=null;continue;
+  }
   if(id){try{await googleApi('calendars/'+encodeURIComponent(googleCalendarId)+'/events/'+encodeURIComponent(id),{method:'PUT',body:JSON.stringify(body)});x.googleEventId=id;continue}catch(e){if(!isGoogleMissingResource(e))throw e;x.googleEventId=null}}
   const ev=await googleApi('calendars/'+encodeURIComponent(googleCalendarId)+'/events',{method:'POST',body:JSON.stringify(body)});x.googleEventId=ev.id;
  }
@@ -1670,6 +1684,7 @@ async function deleteGoogleEventsForStudent(name){if(!googleCalendarId||!name)re
 async function cleanupGoogleOrphans(){
   if(!googleCalendarId)return;
   const active=new Set(data.students.map(x=>String(x.name).trim()).filter(Boolean));
+  const activeClassEventIds=new Set((data.classes||[]).map(c=>String(c.googleEventId||'')).filter(Boolean));
   let pageToken='';
   do{
     const dataPage=await googleApi(`calendars/${encodeURIComponent(googleCalendarId)}/events?singleEvents=false&showDeleted=false&maxResults=250${pageToken?'&pageToken='+encodeURIComponent(pageToken):''}`);
@@ -1681,6 +1696,11 @@ async function cleanupGoogleOrphans(){
       // ni otros tipos desde la limpieza de alumnos/clases.
       if(kind==='activity')continue;
       if(kind!=='class' && kind!=='fixed')continue;
+      if(kind==='class'&&!activeClassEventIds.has(String(ev.id))){
+        try{await googleApi('calendars/'+encodeURIComponent(googleCalendarId)+'/events/'+encodeURIComponent(ev.id),{method:'DELETE'})}
+        catch(e){if(!isGoogleMissingResource(e))throw e}
+        continue;
+      }
       const rawNames=String(pp.student||ev.summary||'').trim();
       const names=rawNames.split(' + ').map(x=>x.trim()).filter(Boolean);
       const looksLikeOurEvent=kind==='class'||kind==='fixed'||String(ev.summary||'').startsWith('R - ');
@@ -2353,15 +2373,17 @@ function applyStudentClassStatus(occurrenceId,status,studentId){
  if(!x)return;
  const c=fixed?null:data.classes.find(a=>String(a.id)===String(occurrenceId));if(!fixed&&!c)return;
  const matches=r=>String(r.fixedOccurrenceId||r.originalClassId||'')===String(occurrenceId);
- const oldRain=(data.rain||[]).filter(matches),rainHours=oldRain.reduce((sum,r)=>sum+Number(r.hours||0),0);
+ const oldOverrides=[...(data.rain||[]),...(data.cancellations||[])].filter(matches);
+ const oldRain=oldOverrides.filter(r=>(data.rain||[]).includes(r)),rainHours=oldRain.reduce((sum,r)=>sum+Number(r.hours||0),0);
  x.rainHours=Math.max(0,Number(x.rainHours||0)-rainHours);
  data.rain=(data.rain||[]).filter(r=>!matches(r));data.cancellations=(data.cancellations||[]).filter(r=>!matches(r));
  let date=c?.date||'',time=c?.time||'',duration=Number(c?.duration||1);
  if(fixed){
   const parts=String(occurrenceId).split('-');date=parts.slice(-3).join('-');
-  const idx=Number(parts[parts.length-4]),schedule=studentSchedules(x)[idx];
-  if(!schedule)return;
-  time=schedule.time||'';duration=Number(schedule.duration||1);
+  const idx=Number(parts[parts.length-4]),schedule=studentSchedules(x)[idx],prior=oldOverrides[0];
+  time=schedule?.time||prior?.fixedTime||prior?.time||'';
+  duration=Number(schedule?.duration||prior?.duration||prior?.hours||1);
+  if(!time)return;
  }
  if(c){
   if(status==='normal'){c.status=c.baseStatus||'Clase suelta';c.note=c.baseNote||'';delete c.baseStatus;delete c.baseNote;delete c.rainSuspensionId}
