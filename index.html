@@ -592,10 +592,16 @@ async function save(){
     normalizeActivities();
     localStorage.setItem(KEY,JSON.stringify(data));
     renderAll();
+    const changes=buildCalendarChangeSet(previousData,data);
+    // Guardar la intención local antes de esperar a Supabase. Si el navegador móvil
+    // se cierra durante la petición, el próximo ingreso reintentará la reconciliación.
+    if(hasCalendarChanges(changes)||localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1'){
+      googleSyncPending=true;
+      localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');
+    }
     const result=await syncToSupabase();
     if(!result.ok && result.error){console.error(result.error);alert('No se pudo sincronizar con Supabase: '+(result.error.message||result.error));return false}
     localStorage.setItem(KEY,JSON.stringify(data));
-    const changes=buildCalendarChangeSet(previousData,data);
     if(hasCalendarChanges(changes)||localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1'){
       queueGoogleCalendarSync(0,changes);
       await runQueuedGoogleCalendarSync();
@@ -1441,14 +1447,14 @@ async function flushGoogleEventDeletionQueue(){
  await setConfig(key,JSON.stringify(remaining));
  return remaining.length===0;
 }
-function updateGoogleStatus(){const el=document.getElementById('googleCalendarStatus'),button=document.getElementById('googleConnectButton');if(!el)return;if(googleConnectionError){el.textContent='No se pudo verificar la conexión. Revisá internet o renovala si persiste.';if(button)button.textContent='Reintentar conexión'}else if(googleToken){el.textContent=googleCalendarId?'Conectado · sincronización automática activa':'Conectado · se sincronizará al crear la primera clase';if(button)button.textContent='Renovar conexión'}else{el.textContent='No conectado · conectalo una vez para activar la sincronización automática';if(button)button.textContent='Conectar Google'}}
+function updateGoogleStatus(){const el=document.getElementById('googleCalendarStatus'),button=document.getElementById('googleConnectButton');if(!el)return;if(googleConnectionError){el.textContent='No se pudo verificar la conexión. Revisá internet o renovala si persiste.';if(button)button.textContent='Reintentar conexión'}else if(googleToken){el.textContent=localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1'?'Conectado · sincronización pendiente, reintentando automáticamente':googleCalendarId?'Conectado · sincronización automática activa':'Conectado · se sincronizará al crear la primera clase';if(button)button.textContent='Renovar conexión'}else{el.textContent='No conectado · conectalo una vez para activar la sincronización automática';if(button)button.textContent='Conectar Google'}}
 async function syncGoogleFromSettings(){
   if(googleSyncTimer){clearTimeout(googleSyncTimer);googleSyncTimer=null}googleSyncPending=false;
   if(googleSyncInFlight){try{await googleSyncInFlight}catch{}}
   const job=syncAllToGoogle();googleSyncInFlight=job;
-  try{await job;alert('Google Calendar sincronizado.')}
-  catch(e){alert('No se pudo sincronizar Google Calendar: '+(e.message||e))}
-  finally{if(googleSyncInFlight===job)googleSyncInFlight=null;if(googleSyncPending)queueGoogleCalendarSync(1300)}
+  try{await job;localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);googleSyncPending=false;googleSyncRetryAttempt=0;updateGoogleStatus();alert('Google Calendar sincronizado.')}
+  catch(e){googleSyncPending=true;localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');updateGoogleStatus();scheduleGoogleSyncRetry();alert('No se pudo sincronizar Google Calendar: '+(e.message||e)+'. Se reintentará automáticamente.')}
+  finally{if(googleSyncInFlight===job)googleSyncInFlight=null;if(googleSyncPending)queueGoogleCalendarSync(1300,{full:true})}
 }
 async function clearGoogleFromSettings(){
   const ok=confirm('¿Vaciar todo y empezar de cero? Se borrarán del calendario de Google todas las clases y, de la app, todos los alumnos, clases, horarios, pagos, recuperaciones y planes. Esta acción no se puede deshacer.');
@@ -2025,7 +2031,12 @@ async function ensureGoogleAccessToken(){
   return googleToken;
 }
 const GOOGLE_SYNC_PENDING_KEY='mcGoogleCalendarSyncPending';
-let appSaveInProgress=0,googleSyncChangeSet=null;
+let appSaveInProgress=0,googleSyncChangeSet=null,googleSyncRetryTimer=null,googleSyncRetryAttempt=0;
+function scheduleGoogleSyncRetry(){
+  if(googleSyncRetryTimer||!navigator.onLine)return;
+  const delay=Math.min(60000,3000*Math.pow(2,googleSyncRetryAttempt++));
+  googleSyncRetryTimer=setTimeout(()=>{googleSyncRetryTimer=null;if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0,{full:true})},delay);
+}
 window.addEventListener('beforeunload',event=>{if(appSaveInProgress>0){event.preventDefault();event.returnValue=''}});
 function buildCalendarChangeSet(before,after){
   if(!before)return {full:true};
@@ -2081,9 +2092,9 @@ async function runQueuedGoogleCalendarSync(){
     const job=syncCalendarChanges(changes);googleSyncInFlight=job;
     let succeeded=false;
     try{await job;succeeded=true}
-    catch(err){googleSyncPending=true;googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet,changes);localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');console.error('Google Calendar auto-sync:',err);alert('Los cambios se guardaron en la app, pero no se pudieron sincronizar con Google Calendar: '+(err.message||err))}
+    catch(err){googleSyncPending=true;googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet,changes);localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');console.error('Google Calendar auto-sync:',err);updateGoogleStatus();scheduleGoogleSyncRetry()}
     finally{googleSyncInFlight=null}
-    if(succeeded){if(googleSyncPending){localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');continue}localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);return}
+    if(succeeded){googleSyncRetryAttempt=0;if(googleSyncPending){localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');continue}localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);updateGoogleStatus();return}
     else return;
   }
 }
@@ -2092,7 +2103,7 @@ async function syncAllToGoogle(auto=false){
   await ensureGoogleCalendar();
   await flushGoogleEventDeletionQueue();
   await cleanupGoogleOrphans();
-  for(const c of data.classes)await syncClassToGoogle(c);
+  await runLimited(data.classes,3,c=>syncClassToGoogle(c));
   await syncFixedSchedulesToGoogle();
   await syncFixedSuspensionsToGoogle();
   await syncActivitiesToGoogle();
@@ -2104,10 +2115,7 @@ async function initGoogleCalendar(){
   try{
     googleCalendarId=await getConfig('google_calendar_id');
     const connected=await refreshPersistentGoogleToken();
-    if(connected){
-      try{await ensureGoogleCalendar();await flushGoogleEventDeletionQueue();for(const c of data.classes.filter(c=>['lluvia','suspendida','cancelada'].includes(String(c.status||'').toLowerCase())||(c.date>=localDateKey()&&isRecoveryClass(c)&&(!c.plannedRecovery||!isRecoveryCompleted(c)))))await syncClassToGoogle(c);await syncFixedSchedulesToGoogle();await syncFixedSuspensionsToGoogle();await syncActivitiesToGoogle();await syncSeasonalToGoogle()}
-      catch(e){console.warn('Google Calendar duplicate reconciliation:',e.message)}
-    }
+    if(connected)await ensureGoogleCalendar();
     updateGoogleStatus();
     return connected;
   }catch(e){console.warn('Google Calendar config:',e.message);googleToken=null;googleConnectionError=true;updateGoogleStatus();return false}
@@ -2588,9 +2596,13 @@ let appEntered=false; async function enterApp(){
  authCard?.classList.remove('loading');authGate.style.display='none';authLoading.style.display='none';renderAll();
  try{await initGoogleCalendar()}catch(e){console.warn('Google Calendar:',e)}
  if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0);
- window.addEventListener('online',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0)});
- try{const handled=await handleGoogleOAuthCallback();if(handled)alert('Google Calendar conectado. Tus clases se sincronizarán automáticamente.')}
+ window.addEventListener('online',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0,{full:true})});
+ window.addEventListener('focus',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300,{full:true})});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300,{full:true})});
+ let oauthHandled=false;
+ try{oauthHandled=await handleGoogleOAuthCallback();if(oauthHandled)alert('Google Calendar conectado. Tus clases se sincronizarán automáticamente.')}
  catch(e){console.error('Google OAuth callback:',e);alert('No se pudo conectar Google Calendar: '+(e.message||e));window.history.replaceState({},document.title,window.location.pathname)}
+ if(googleToken&&!oauthHandled)queueGoogleCalendarSync(0,{full:true});
  renderAll();
 }
 async function initAuth(){authLoading.textContent='Comprobando sesión…';authLoading.style.display='block';try{const result=await Promise.race([supabaseClient.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('La comprobación tardó demasiado. Revisá tu conexión e intentá iniciar sesión.')),15000))]);const session=result?.data?.session||null;currentSession=session;if(session){await enterApp()}else{authGate.style.display='flex'}}catch(err){showAuthError('No se pudo comprobar la sesión: '+(err.message||err));authGate.style.display='flex'}finally{authLoading.style.display='none'}}
