@@ -2145,7 +2145,7 @@ async function syncCalendarChanges(changes){
   for(const c of data.classes)if(ids.has(String(c.id)))await syncClassToGoogle(c);
   if(changes.fixedSchedules)await syncFixedSchedulesToGoogle();
   if(changes.fixedSuspensions)await syncFixedSuspensionsToGoogle();
-  if(changes.activities){await syncActivitiesToGoogle();await syncSeasonalToGoogle();}
+  if(changes.activities){await syncActivitiesToGoogle();await syncSeasonalToGoogle();localStorage.setItem('mcSeasonalDedupVersion','2')}
   updateGoogleStatus();
   return true;
 }
@@ -2186,6 +2186,7 @@ async function syncAllToGoogle(auto=false){
   await syncFixedSuspensionsToGoogle();
   await syncActivitiesToGoogle();
   await syncSeasonalToGoogle();
+  localStorage.setItem('mcSeasonalDedupVersion','2');
   updateGoogleStatus();
   return true
 }
@@ -2675,6 +2676,7 @@ let appEntered=false; async function enterApp(){
  }
  authCard?.classList.remove('loading');authGate.style.display='none';authLoading.style.display='none';renderAll();
  try{await initGoogleCalendar()}catch(e){console.warn('Google Calendar:',e)}
+ if(googleToken&&localStorage.getItem('mcSeasonalDedupVersion')!=='2')queueGoogleCalendarSync(0,{activities:true});
  if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0);
  window.addEventListener('online',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0)});
  window.addEventListener('focus',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300)});
