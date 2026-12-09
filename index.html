@@ -1214,7 +1214,7 @@ async function syncSeasonalToGoogle(){
    const minTime=new Date(Date.parse(dates[0]+'T00:00:00Z')-86400000).toISOString(),maxTime=new Date(Date.parse(dates[dates.length-1]+'T00:00:00Z')+2*86400000).toISOString();
    let titlePage='';
    do{
-    const query='calendars/'+encodeURIComponent(googleCalendarId)+'/events?singleEvents=true&showDeleted=false&maxResults=250&timeMin='+encodeURIComponent(minTime)+'&timeMax='+encodeURIComponent(maxTime)+'&q='+encodeURIComponent('Colonia + pretemporada')+(titlePage?'&pageToken='+encodeURIComponent(titlePage):'');
+    const query='calendars/'+encodeURIComponent(googleCalendarId)+'/events?singleEvents=true&showDeleted=false&maxResults=250&timeMin='+encodeURIComponent(minTime)+'&timeMax='+encodeURIComponent(maxTime)+(titlePage?'&pageToken='+encodeURIComponent(titlePage):'');
     const page=await googleApi(query,{method:'GET'});
     matchingTitles.push(...(page.items||[]).filter(ev=>String(ev.summary||'').trim()==='Colonia + pretemporada'));
     titlePage=page.nextPageToken||'';
@@ -1229,7 +1229,7 @@ async function syncSeasonalToGoogle(){
   const storedId=String(x.googleEventId||'');
   const idsToDelete=[...new Set([...eventIds,storedId].filter(Boolean))];
   const dt=googleDateTime(x.date,x.time,Number(x.duration||1));
-  const exactTitleEvents=matchingTitles.filter(ev=>String(ev.summary||'').trim()==='Colonia + pretemporada'&&Date.parse(ev.start?.dateTime||'')===Date.parse(dt.start)&&Date.parse(ev.end?.dateTime||'')===Date.parse(dt.end));
+  const exactTitleEvents=matchingTitles.filter(ev=>String(ev.summary||'').trim()==='Colonia + pretemporada'&&Date.parse(ev.start?.dateTime||'')===Date.parse(dt.start));
   if(x.status==='not_required'||x.notRequired===true){
    for(const id of new Set([...idsToDelete,...exactTitleEvents.map(ev=>String(ev.id))]))await deleteEvent(id);
    x.googleEventId=null;continue;
