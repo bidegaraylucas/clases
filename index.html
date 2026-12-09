@@ -597,6 +597,9 @@ async function save(){
     // se cierra durante la petición, el próximo ingreso reintentará la reconciliación.
     if(hasCalendarChanges(changes)||localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1'){
       googleSyncPending=true;
+      const pendingChanges=mergeCalendarChangeSets(readStoredGoogleSyncChanges(),changes);
+      googleSyncChangeSet=pendingChanges;
+      persistGoogleSyncChanges(pendingChanges);
       localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');
     }
     const result=await syncToSupabase();
@@ -1506,14 +1509,14 @@ async function flushGoogleEventDeletionQueue(){
  await setConfig(key,JSON.stringify(remaining));
  return remaining.length===0;
 }
-function updateGoogleStatus(){const el=document.getElementById('googleCalendarStatus'),button=document.getElementById('googleConnectButton');if(!el)return;if(googleConnectionError){el.textContent='No se pudo verificar la conexión. Revisá internet o renovala si persiste.';if(button)button.textContent='Reintentar conexión'}else if(googleToken){el.textContent=localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1'?'Conectado · sincronización pendiente, reintentando automáticamente':googleCalendarId?'Conectado · sincronización automática activa':'Conectado · se sincronizará al crear la primera clase';if(button)button.textContent='Renovar conexión'}else{el.textContent='No conectado · conectalo una vez para activar la sincronización automática';if(button)button.textContent='Conectar Google'}}
+function updateGoogleStatus(){const el=document.getElementById('googleCalendarStatus'),button=document.getElementById('googleConnectButton');if(!el)return;const pending=localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1',lastError=googleSyncLastError||localStorage.getItem(GOOGLE_SYNC_ERROR_KEY)||'';if(googleConnectionError){el.textContent='No se pudo verificar la conexión. Revisá internet o renovala si persiste.';if(button)button.textContent='Reintentar conexión'}else if(googleToken){el.textContent=googleSyncInFlight?'Conectado · sincronizando con Google Calendar…':pending?(lastError?'Conectado · reintentando: '+lastError:'Conectado · sincronización pendiente, reintentando automáticamente'):googleCalendarId?'Conectado · sincronización automática activa':'Conectado · se sincronizará al crear la primera clase';if(button)button.textContent='Renovar conexión'}else{el.textContent='No conectado · conectalo una vez para activar la sincronización automática';if(button)button.textContent='Conectar Google'}}
 async function syncGoogleFromSettings(){
-  if(googleSyncTimer){clearTimeout(googleSyncTimer);googleSyncTimer=null}googleSyncPending=false;
+  if(googleSyncTimer){clearTimeout(googleSyncTimer);googleSyncTimer=null}googleSyncPending=false;googleSyncChangeSet=null;
   if(googleSyncInFlight){try{await googleSyncInFlight}catch{}}
   const job=syncAllToGoogle();googleSyncInFlight=job;
-  try{await job;localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);googleSyncPending=false;googleSyncRetryAttempt=0;updateGoogleStatus();alert('Google Calendar sincronizado.')}
-  catch(e){googleSyncPending=true;localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');updateGoogleStatus();scheduleGoogleSyncRetry();alert('No se pudo sincronizar Google Calendar: '+(e.message||e)+'. Se reintentará automáticamente.')}
-  finally{if(googleSyncInFlight===job)googleSyncInFlight=null;if(googleSyncPending)queueGoogleCalendarSync(1300,{full:true})}
+  try{await job;localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);persistGoogleSyncChanges(null);localStorage.removeItem(GOOGLE_SYNC_ERROR_KEY);googleSyncLastError='';googleSyncPending=false;googleSyncRetryAttempt=0;localStorage.setItem('mcGoogleLastFullSyncAt',String(Date.now()));updateGoogleStatus();alert('Google Calendar sincronizado.')}
+  catch(e){googleSyncPending=true;googleSyncLastError=String(e?.message||e||'Error desconocido');localStorage.setItem(GOOGLE_SYNC_ERROR_KEY,googleSyncLastError);persistGoogleSyncChanges({full:true});localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');updateGoogleStatus();scheduleGoogleSyncRetry();alert('No se pudo sincronizar Google Calendar: '+googleSyncLastError+'. Se reintentará automáticamente.')}
+  finally{if(googleSyncInFlight===job)googleSyncInFlight=null;if(googleSyncPending)queueGoogleCalendarSync(1300)}
 }
 async function clearGoogleFromSettings(){
   const ok=confirm('¿Vaciar todo y empezar de cero? Se borrarán del calendario de Google todas las clases y, de la app, todos los alumnos, clases, horarios, pagos, recuperaciones y planes. Esta acción no se puede deshacer.');
@@ -2096,11 +2099,15 @@ async function ensureGoogleAccessToken(){
   return googleToken;
 }
 const GOOGLE_SYNC_PENDING_KEY='mcGoogleCalendarSyncPending';
-let appSaveInProgress=0,googleSyncChangeSet=null,googleSyncRetryTimer=null,googleSyncRetryAttempt=0;
+const GOOGLE_SYNC_CHANGES_KEY='mcGoogleCalendarSyncChanges';
+const GOOGLE_SYNC_ERROR_KEY='mcGoogleCalendarSyncError';
+let appSaveInProgress=0,googleSyncChangeSet=null,googleSyncRetryTimer=null,googleSyncRetryAttempt=0,googleSyncLastError='';
+function readStoredGoogleSyncChanges(){try{const value=JSON.parse(localStorage.getItem(GOOGLE_SYNC_CHANGES_KEY)||'null');return value&&typeof value==='object'?value:null}catch{return null}}
+function persistGoogleSyncChanges(changes){if(changes)localStorage.setItem(GOOGLE_SYNC_CHANGES_KEY,JSON.stringify(changes));else localStorage.removeItem(GOOGLE_SYNC_CHANGES_KEY)}
 function scheduleGoogleSyncRetry(){
   if(googleSyncRetryTimer||!navigator.onLine)return;
-  const delay=Math.min(60000,3000*Math.pow(2,googleSyncRetryAttempt++));
-  googleSyncRetryTimer=setTimeout(()=>{googleSyncRetryTimer=null;if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0,{full:true})},delay);
+  const delay=Math.min(300000,5000*Math.pow(2,Math.min(googleSyncRetryAttempt++,6)));
+  googleSyncRetryTimer=setTimeout(()=>{googleSyncRetryTimer=null;if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0)},delay);
 }
 window.addEventListener('beforeunload',event=>{if(appSaveInProgress>0){event.preventDefault();event.returnValue=''}});
 function buildCalendarChangeSet(before,after){
@@ -2122,7 +2129,10 @@ function buildCalendarChangeSet(before,after){
 }
 function hasCalendarChanges(c){return !!c&&(c.full||c.cleanup||c.fixedSchedules||c.fixedSuspensions||c.activities||(c.classIds||[]).length>0)}
 function mergeCalendarChangeSets(a,b){
-  if(!a||!b||a.full||b.full)return {full:true};
+  if(!a&&!b)return {full:true};
+  if(!a)return b;
+  if(!b)return a;
+  if(a.full||b.full)return {full:true};
   return {full:false,cleanup:a.cleanup||b.cleanup,fixedSchedules:a.fixedSchedules||b.fixedSchedules,fixedSuspensions:a.fixedSuspensions||b.fixedSuspensions,activities:a.activities||b.activities,classIds:[...new Set([...(a.classIds||[]),...(b.classIds||[])])]};
 }
 async function syncCalendarChanges(changes){
@@ -2141,8 +2151,11 @@ async function syncCalendarChanges(changes){
 }
 function queueGoogleCalendarSync(delay=0,changes=null){
   googleSyncPending=true;
-  googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet,changes||{full:true});
+  const incoming=changes||googleSyncChangeSet||readStoredGoogleSyncChanges()||{full:true};
+  googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet||readStoredGoogleSyncChanges(),incoming);
+  persistGoogleSyncChanges(googleSyncChangeSet);
   localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');
+  updateGoogleStatus();
   if(googleSyncTimer)clearTimeout(googleSyncTimer);
   googleSyncTimer=setTimeout(runQueuedGoogleCalendarSync,delay);
 }
@@ -2153,13 +2166,13 @@ async function runQueuedGoogleCalendarSync(){
     if(!googleSyncPending)return;
     googleSyncPending=false;
     localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');
-    const changes=googleSyncChangeSet||{full:true};googleSyncChangeSet=null;
-    const job=syncCalendarChanges(changes);googleSyncInFlight=job;
+    const changes=googleSyncChangeSet||readStoredGoogleSyncChanges()||{full:true};googleSyncChangeSet=null;
+    const job=syncCalendarChanges(changes);googleSyncInFlight=job;updateGoogleStatus();
     let succeeded=false;
     try{await job;succeeded=true}
-    catch(err){googleSyncPending=true;googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet,changes);localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');console.error('Google Calendar auto-sync:',err);updateGoogleStatus();scheduleGoogleSyncRetry()}
+    catch(err){googleSyncPending=true;googleSyncChangeSet=mergeCalendarChangeSets(googleSyncChangeSet||readStoredGoogleSyncChanges(),changes);persistGoogleSyncChanges(googleSyncChangeSet);googleSyncLastError=String(err?.message||err||'Error desconocido');localStorage.setItem(GOOGLE_SYNC_ERROR_KEY,googleSyncLastError);localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');console.error('Google Calendar auto-sync:',err);updateGoogleStatus();scheduleGoogleSyncRetry()}
     finally{googleSyncInFlight=null}
-    if(succeeded){googleSyncRetryAttempt=0;if(googleSyncPending){localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');continue}localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);updateGoogleStatus();return}
+    if(succeeded){googleSyncRetryAttempt=0;googleSyncLastError='';localStorage.removeItem(GOOGLE_SYNC_ERROR_KEY);if(changes.full)localStorage.setItem('mcGoogleLastFullSyncAt',String(Date.now()));if(googleSyncPending){persistGoogleSyncChanges(googleSyncChangeSet);localStorage.setItem(GOOGLE_SYNC_PENDING_KEY,'1');continue}persistGoogleSyncChanges(null);localStorage.removeItem(GOOGLE_SYNC_PENDING_KEY);updateGoogleStatus();return}
     else return;
   }
 }
@@ -2663,13 +2676,13 @@ let appEntered=false; async function enterApp(){
  authCard?.classList.remove('loading');authGate.style.display='none';authLoading.style.display='none';renderAll();
  try{await initGoogleCalendar()}catch(e){console.warn('Google Calendar:',e)}
  if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0);
- window.addEventListener('online',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0,{full:true})});
- window.addEventListener('focus',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300,{full:true})});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300,{full:true})});
+ window.addEventListener('online',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(0)});
+ window.addEventListener('focus',()=>{if(localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300)});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)==='1')queueGoogleCalendarSync(300)});
  let oauthHandled=false;
  try{oauthHandled=await handleGoogleOAuthCallback();if(oauthHandled)alert('Google Calendar conectado. Tus clases se sincronizarán automáticamente.')}
  catch(e){console.error('Google OAuth callback:',e);alert('No se pudo conectar Google Calendar: '+(e.message||e));window.history.replaceState({},document.title,window.location.pathname)}
- if(googleToken&&!oauthHandled)queueGoogleCalendarSync(0,{full:true});
+ if(googleToken&&!oauthHandled&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)!=='1'&&!localStorage.getItem('mcGoogleLastFullSyncAt'))queueGoogleCalendarSync(0,{full:true});
  renderAll();
 }
 async function initAuth(){authLoading.textContent='Comprobando sesión…';authLoading.style.display='block';try{const result=await Promise.race([supabaseClient.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('La comprobación tardó demasiado. Revisá tu conexión e intentá iniciar sesión.')),15000))]);const session=result?.data?.session||null;currentSession=session;if(session){await enterApp()}else{authGate.style.display='flex'}}catch(err){showAuthError('No se pudo comprobar la sesión: '+(err.message||err));authGate.style.display='flex'}finally{authLoading.style.display='none'}}
