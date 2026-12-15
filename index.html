@@ -2688,7 +2688,7 @@ let appEntered=false; async function enterApp(){
  if(googleToken&&!oauthHandled&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)!=='1'&&!localStorage.getItem('mcGoogleLastFullSyncAt'))queueGoogleCalendarSync(0,{full:true});
  renderAll();
 }
-async function initAuth(){authLoading.textContent='Comprobando sesión…';authLoading.style.display='block';try{const result=await Promise.race([supabaseClient.auth.getSession(),new Promise((_,reject)=>setTimeout(()=>reject(new Error('La comprobación tardó demasiado. Revisá tu conexión e intentá iniciar sesión.')),15000))]);const session=result?.data?.session||null;currentSession=session;if(session){await enterApp()}else{authGate.style.display='flex'}}catch(err){showAuthError('No se pudo comprobar la sesión: '+(err.message||err));authGate.style.display='flex'}finally{authLoading.style.display='none'}}
+function initAuth(){hideAuthError();authLoading.style.display='none';authGate.style.display='flex'}
 authForm.addEventListener('submit',async e=>{
  e.preventDefault();hideAuthError();authLoading.textContent='Iniciando sesión…';authLoading.style.display='block';
  const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;
@@ -2699,7 +2699,7 @@ authForm.addEventListener('submit',async e=>{
  }catch(error){showAuthError('No se pudo completar el inicio de sesión: '+(error.message||error))}
  finally{authLoading.style.display='none'}
 });
-supabaseClient.auth.onAuthStateChange((event,session)=>{currentSession=session;if(session && event==='SIGNED_IN')enterApp()});
+supabaseClient.auth.onAuthStateChange((event,session)=>{currentSession=session;if(session&&(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='TOKEN_REFRESHED'))enterApp()});
 function refreshRecoveryDashboard(){if(appEntered&&!document.hidden)renderAll()}
 window.addEventListener('focus',refreshRecoveryDashboard);
 window.addEventListener('pageshow',refreshRecoveryDashboard);
