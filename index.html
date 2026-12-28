@@ -743,7 +743,7 @@ function openRainDebtOverview(studentId){
   const recentHtml=recentCompleted.length?'<div class="recovery-scheduled-list"><h4>Recuperaciones recientes</h4><div class="muted">Si alguna no se hizo, podés devolver sus horas.</div>'+recentCompleted.map(c=>{const date=c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}):'Sin fecha';return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+Number(c.duration||1).toLocaleString('es-AR')+' h · marcada como realizada</div></div><button type="button" class="btn secondary small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">No se hizo · devolver horas</button></div>';}).join('')+'</div>':'';
 const scheduledHtml=scheduled.length?'<div class="recovery-scheduled-list"><h4>Recuperaciones programadas</h4>'+scheduled.map(c=>{
    const date=c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}):'Sin fecha',duration=Number(c.duration??1);
-   return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+duration.toLocaleString('es-AR')+' h'+(entry.group?' · grupal':'')+'</div></div><div class="actions recovery-actions" style="margin:0"><button type="button" class="btn secondary small" onclick="editScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;,&quot;__all__&quot;)">Cambiar fecha y duración</button><button type="button" class="btn danger small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">Borrar recuperación</button></div></div>';}).join('')+'</div>':'';
+   return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+duration.toLocaleString('es-AR')+' h'+(entry.group?' · grupal':'')+'</div></div><div class="actions recovery-actions" style="margin:0"><button type="button" class="btn secondary small" onclick="editScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;,&quot;__all__&quot;)">Editar fecha, hora y duración</button><button type="button" class="btn danger small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">Borrar recuperación</button></div></div>';}).join('')+'</div>':'';
   const scheduleButton=pending>0?(available>0?'<details class="recovery-program"><summary class="btn small"><span class="recovery-summary-open">Preparar recuperación</span><span class="recovery-summary-close">Ocultar formulario</span></summary><form class="form recovery-program-form" data-action="save-recovery"><input type="hidden" name="studentId" value="'+escapePlanText(entry.primary.id)+'"><input type="hidden" name="rainId" value="'+escapePlanText(rainIds)+'"><label>Duración (horas)<input type="number" name="hours" min="0.5" step="0.5" max="'+available+'" value="'+available+'" required></label><label>Fecha programada<input type="date" name="date" value="'+weekDateKey(new Date())+'" required></label><label>Hora de recuperación<input type="time" name="time" required><small class="muted">Si coincide con el horario fijo del alumno, Calendar lo mostrará como una sola recuperación.</small></label><label>Detalle<input name="note" placeholder="Recuperación de clases suspendidas"></label><div class="actions"><button class="btn" type="submit">Confirmar recuperación</button></div></form></details>':'<span class="muted">Sin horas libres para programar</span>'): '';
   return '<div class="debt-student recovery-ledger"><div class="row between recovery-ledger-heading"><h3>'+escapePlanText(entry.label)+(entry.group?' · grupal':'')+'</h3></div><div class="card recovery-ledger-total"><div><span class="muted">Total pendiente</span><b>'+pending.toLocaleString('es-AR')+' h</b><small class="muted">'+available.toLocaleString('es-AR')+' h libres para programar</small></div>'+scheduleButton+'</div><div class="recovery-origins"><b>Suspensiones originales</b>'+(origins||'<div class="muted">No hay fechas de origen registradas.</div>')+'</div>'+scheduledHtml+recentHtml+'</div>';
  }).join('');
@@ -809,6 +809,7 @@ async function saveScheduledRecoveryDate(e){
  const student=data.students.find(x=>String(x.id)===String(v.studentId));if(!student)return;
  const rows=recoveryDebtRowsFor(student),maxHours=recoveryAvailableHours(rows,recovery.id),allocations=allocateRecoveryHours(rows,hours,recovery.id);
  if(hours<0.5||Math.abs(hours*2-Math.round(hours*2))>1e-8||hours>maxHours||!allocations.length){alert('La duración debe ser de al menos 30 minutos, en bloques de media hora, y no superar el saldo total disponible.');return}
+ const conflict=findClassScheduleConflict(recoveryParticipantNames(student,v.date),v.date,v.time,hours,[recovery.id]);if(conflict){alertClassScheduleConflict(conflict);return}
  recovery.date=v.date;recovery.time=v.time;recovery.duration=hours;recovery.recoveryRainAllocations=allocations;recovery.recoveryRainId=allocations[0].rainId;
  closeModal();showSaveNotice('Guardando el cambio…');
  try{
@@ -867,7 +868,7 @@ function openRainRecovery(studentId,rainId){
  sheet.innerHTML='<h2>Programar recuperación</h2><p class="sub">'+(group?'Grupo: '+studentGroupLabel(members)+'<br>':'')+'Suspensión: '+date+' · '+(item.time||'hora no registrada')+'<br>Pendiente: <b>'+item.hours+' h</b></p><form class="form" onsubmit="saveRainRecovery(event)"><input type="hidden" name="studentId" value="'+student.id+'"><input type="hidden" name="rainId" value="'+item.id+'"><label>Duración (horas)<input type="number" name="hours" min="0.5" step="0.5" max="'+item.availableHours+'" value="'+item.availableHours+'" required><small class="muted">Admite 30 minutos y múltiplos de media hora.</small></label><label>Fecha programada<input type="date" name="date" value="'+weekDateKey(new Date())+'" required></label><label>Hora de recuperación<input type="time" name="time" required><small class="muted">Si coincide con el horario fijo del alumno, Calendar lo mostrará como una sola recuperación.</small></label><label>Detalle<input name="note" placeholder="Recuperación de lluvia"></label><div class="actions"><button type="button" class="btn secondary" onclick="openRainDebtOverview(&quot;'+student.id+'&quot;)">Volver</button><button class="btn" type="submit">Programar recuperación</button></div></form>';
 }
 function maxSchedulableRecoveryHours(student){return Math.max(0,...rainDebtRows(student).map(r=>Number(r.availableHours||0)));}
-function scheduleStudentRecovery(student,date,time,hours,note){const row=rainDebtRows(student).find(r=>Number(r.availableHours||0)>=hours);if(!row)return false;data.classes.push({id:newUuid(),student:student.name,date,time:time||'',duration:hours,status:'Recuperación',classType:student.tariff==='group'?'group':'individual',note:note||'Recuperación de lluvia',plannedRecovery:true,recoveryRainId:row.recordId||('legacy-'+student.id)});return true;}
+function scheduleStudentRecovery(student,date,time,hours,note){window.lastClassScheduleConflict=null;const row=rainDebtRows(student).find(r=>Number(r.availableHours||0)>=hours);if(!row)return false;const members=recoveryParticipantNames(student,date),conflict=findClassScheduleConflict(members,date,time,hours);if(conflict){alertClassScheduleConflict(conflict);return false}const groupPrefix=members.length>1?'[Grupo:'+members.join(' + ')+'] ':'';data.classes.push({id:newUuid(),student:student.name,date,time:time||'',duration:hours,status:'Recuperación',classType:members.length>1?'group':'individual',grouped:members.length>1,note:groupPrefix+(note||'Recuperación de lluvia'),plannedRecovery:true,recoveryRainId:row.recordId||('legacy-'+student.id)});return true;}
 function applyRainRecovery(student,rainId,hours){
  normalizeRainRecoveries(student);
  let target=rainId&&String(rainId).startsWith('rain-')?null:(data.rain||[]).find(r=>String(r.id)===String(rainId));
@@ -904,7 +905,7 @@ function renderHomeStudents(){
  host.innerHTML=students.length?students.map(st=>{
   const name=escapePlanText(st.name),schedule=escapePlanText(studentScheduleText(st)),classes=occurrences.filter(c=>String(c.studentId)===String(st.id)||String(c.student)===String(st.name));
 
-  const classRows=classes.length?classes.map(c=>{const d=new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}),state=c.status==='Lluvia'?'rain':c.status==='Cancelada'?'cancel':'normal',recoveryState=c.status==='Cancelada'?'cancel':isRecoveryCompleted(c)?'done':'pending',control=isRecoveryClass(c)?'<select class="home-class-state recovery-class-state" aria-label="Estado de recuperación '+escapePlanText(d)+'" onchange="setRecoveryClassStatus(\''+escapePlanText(c.id)+'\',this.value)"><option value="pending" '+(recoveryState==='pending'?'selected':'')+'>↻ Recuperación</option><option value="done" '+(recoveryState==='done'?'selected':'')+'>✓ Recuperada</option><option value="cancel" '+(recoveryState==='cancel'?'selected':'')+'>✕ Cancelada · no se recupera</option></select>':'<select class="home-class-state" aria-label="Estado de clase '+escapePlanText(d)+'" onchange="setStudentClassStatus(\''+escapePlanText(c.id)+'\',this.value,\''+escapePlanText(st.id)+'\')"><option value="normal" '+(state==='normal'?'selected':'')+'>Normal · se dio</option><option value="rain" '+(state==='rain'?'selected':'')+'>☂️ Lluvia · recuperar</option><option value="cancel" '+(state==='cancel'?'selected':'')+'>❌ Cancelada · no recuperar</option></select>';return '<div class="home-detail-row home-class-row"><span>'+escapePlanText(d)+' · '+escapePlanText(c.time||'')+(c.status==='Lluvia'||c.status==='Cancelada'?'':' <button class="btn secondary small" onclick="openClassDateEditor(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(st.id)+'&quot;,&quot;'+escapePlanText(c.date)+'&quot;,&quot;'+escapePlanText(c.time||'')+'&quot;,&quot;'+Number(c.duration||1)+'&quot;)">Cambiar fecha y hora</button>')+'</span>'+control+'<span>'+Number(c.duration||1)+' h</span></div>'}).join(''):'<div class="muted">No hay clases registradas para este mes.</div>';
+  const classRows=classes.length?classes.map(c=>{const d=new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}),state=c.status==='Lluvia'?'rain':c.status==='Cancelada'?'cancel':'normal',recoveryState=c.status==='Cancelada'?'cancel':isRecoveryCompleted(c)?'done':'pending',control=isRecoveryClass(c)?'<select class="home-class-state recovery-class-state" aria-label="Estado de recuperación '+escapePlanText(d)+'" onchange="setRecoveryClassStatus(\''+escapePlanText(c.id)+'\',this.value)"><option value="pending" '+(recoveryState==='pending'?'selected':'')+'>↻ Recuperación</option><option value="done" '+(recoveryState==='done'?'selected':'')+'>✓ Recuperada</option><option value="cancel" '+(recoveryState==='cancel'?'selected':'')+'>✕ Cancelada · no se recupera</option></select>':'<select class="home-class-state" aria-label="Estado de clase '+escapePlanText(d)+'" onchange="setStudentClassStatus(\''+escapePlanText(c.id)+'\',this.value,\''+escapePlanText(st.id)+'\')"><option value="normal" '+(state==='normal'?'selected':'')+'>Normal · se dio</option><option value="rain" '+(state==='rain'?'selected':'')+'>☂️ Lluvia · recuperar</option><option value="cancel" '+(state==='cancel'?'selected':'')+'>❌ Cancelada · no recuperar</option></select>';return '<div class="home-detail-row home-class-row"><span>'+escapePlanText(d)+' · '+escapePlanText(c.time||'')+' <button class="btn secondary small" onclick="openClassDateEditor(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(st.id)+'&quot;,&quot;'+escapePlanText(c.date)+'&quot;,&quot;'+escapePlanText(c.time||'')+'&quot;,&quot;'+Number(c.duration||1)+'&quot;)">'+(isRecoveryClass(c)?'Editar recuperación':'Cambiar fecha y hora')+'</button>'+'</span>'+control+'<span>'+Number(c.duration||1)+' h</span></div>'}).join(''):'<div class="muted">No hay clases registradas para este mes.</div>';
   const dataText=[st.age?escapePlanText(st.age)+' años':'',escapePlanText(st.level||'Nivel no cargado'),escapePlanText(st.tariff==='group'?'Tarifa grupal':st.tariff==='class'?'Por clase':'Individual')].filter(Boolean).join(' · '),pauseMonth=new Date(Number(monthKey().slice(0,4)),Number(monthKey().slice(5,7))-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'});
   return '<details class="card home-student" data-student-id="'+escapePlanText(st.id)+'" '+(openStudents.has(String(st.id))?'open':'')+'><summary class="home-student-summary"><span class="row"><span class="avatar">'+initials(st.name)+'</span><span class="home-student-title"><b>'+name+'</b><span class="muted">'+schedule+'</span></span></span><span class="row"><span class="badge '+(studentMonthDue(st)<=0?'':'red')+'">'+(isStudentPausedForMonth(st)?'Pausado':(studentMonthDue(st)<=0?'Pagado':'Pendiente'))+'</span><span class="chevron">⌄</span></span></summary><div class="home-student-body"><div class="home-detail-section home-student-overview"><div class="row between"><b>Datos y pagos</b><div class="actions home-student-actions" style="margin:0"><button class="btn secondary small" onclick="editStudent(&quot;'+escapePlanText(st.id)+'&quot;)">Editar alumno</button><button class="btn secondary small student-delete" onclick="deleteStudent(&quot;'+escapePlanText(st.id)+'&quot;)">Eliminar</button></div></div><div class="muted">'+(dataText||'Sin datos adicionales')+'</div>'+(st.notes?'<div class="muted">'+escapePlanText(st.notes)+'</div>':'')+'<div class="home-payment-panel"><div class="home-payment-heading"><b>Pago de '+escapePlanText(pauseMonth)+'</b><span class="badge '+(studentMonthDue(st)<=0?'':'red')+'">'+(isStudentPausedForMonth(st)?'Pausado':(studentMonthDue(st)<=0?'Pagado':'Pendiente'))+'</span></div><div class="home-payment-actions"><strong class="home-payment-amount">'+money(studentMonthDue(st))+'</strong>'+(isStudentPausedForMonth(st)?'<span class="muted">Sin cuota este mes</span></div>':'<button class="btn small home-payment-action '+(studentMonthDue(st)<=0?'secondary':'')+'" aria-label="'+(studentMonthDue(st)<=0?'Deshacer pago de ':'Registrar pago de ')+escapePlanText(st.name)+'" onclick="'+(studentMonthDue(st)<=0?'togglePaid(\''+escapePlanText(st.id)+'\')':'openStudentPayment(\''+escapePlanText(st.id)+'\')')+'">'+(studentMonthDue(st)<=0?'Deshacer pago':'Registrar pago')+'</button></div>')+'</div><div class="home-detail-row home-pause-row"><b>'+(isStudentPausedForMonth(st)?'Pausa activa · ':'Pausa de clases · ')+pauseMonth+'</b><span><button class="btn secondary small" onclick="toggleStudentMonthPause(&quot;'+escapePlanText(st.id)+'&quot;)">'+(isStudentPausedForMonth(st)?'Reactivar este mes':'Este mes no entrena')+'</button></span></div><div class="muted">'+(isStudentPausedForMonth(st)?'Este mes no tiene clases ni cuota mensual.':'Esto afecta solo las clases fijas del mes actual.')+'</div></div><div class="home-detail-section"><div class="row between"><b>Clases del mes</b><button class="btn secondary small" onclick="openModal(\'class\',\''+escapePlanText(st.id)+'\')">+ Clase</button></div>'+classRows+'</div></div></details>';
  }).join(''):'<div class="card empty">'+(query?'No encontré alumnos.':'Todavía no hay alumnos. Usá “+ Alumno” para cargar el primero.')+'</div>';
@@ -977,7 +978,7 @@ function classActionButtons(c){
  if(!c.studentId)return '';
  const state=c.status==='Lluvia'?'rain':c.status==='Cancelada'?'cancel':'normal';
  const statusControl=isRecoveryClass(c)?'':'<select class="agenda-state week-class-state" aria-label="Estado de clase" onchange="setStudentClassStatus(\''+c.id+'\',this.value,\''+c.studentId+'\')"><option value="normal" '+(state==='normal'?'selected':'')+'>Normal</option><option value="rain" '+(state==='rain'?'selected':'')+'>☂️ Lluvia · recuperar</option><option value="cancel" '+(state==='cancel'?'selected':'')+'>❌ Cancelada · no recuperar</option></select>';
- return statusControl+'<button class="btn secondary small" onclick="openStudentDetail(\''+c.studentId+'\')">Alumno</button>';
+ return statusControl+'<button class="btn secondary small" onclick="openClassDateEditor(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(c.studentId)+'&quot;,&quot;'+escapePlanText(c.date)+'&quot;,&quot;'+escapePlanText(c.time||'')+'&quot;,&quot;'+Number(c.duration||1)+'&quot;)">Fecha y hora</button><button class="btn secondary small" onclick="openStudentDetail(\''+c.studentId+'\')">Alumno</button>';
 }
 function renderClassesList(){
  const list=document.getElementById('classWeekList');if(!list)return;
@@ -1209,7 +1210,7 @@ async function syncSeasonalToGoogle(){
  }while(pageToken);
  const items=data.seasonalClasses||[],activeIds=new Set(items.map(x=>String(x.id))),matchingTitles=[];
  if(items.length){
-  const dates=items.map(x=>String(x.date||'')).filter(x=>/^\\d{4}-\\d{2}-\\d{2}$/.test(x)).sort();
+  const dates=items.map(x=>String(x.date||'')).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)).sort();
   if(dates.length){
    const minTime=new Date(Date.parse(dates[0]+'T00:00:00Z')-86400000).toISOString(),maxTime=new Date(Date.parse(dates[dates.length-1]+'T00:00:00Z')+2*86400000).toISOString();
    let titlePage='';
@@ -1295,11 +1296,12 @@ function openCalendarClassAction(id){
   const y=viewDate.getFullYear(),m=viewDate.getMonth();
   const c=calendarEventsForDateList(y,m).find(x=>String(x.id)===String(id));
   if(!c||c.kind==='activity')return;
-  const s=document.getElementById('sheet'),esc=String(c.id).replace(/'/g,"\'");
+  const s=document.getElementById('sheet'),esc=escapePlanText(c.id),base=data.classes.find(x=>String(x.id)===String(c.id)),studentId=c.studentId||data.students.find(x=>String(x.name)===String(base?.student||c.student||''))?.id||'';
+  const edit=studentId?'<button class="btn secondary" onclick="openClassDateEditor(&quot;'+esc+'&quot;,&quot;'+escapePlanText(studentId)+'&quot;,&quot;'+escapePlanText(c.date)+'&quot;,&quot;'+escapePlanText(c.time||'')+'&quot;,&quot;'+Number(c.duration||1)+'&quot;)">Cambiar fecha y hora</button>':'';
   const buttons=c.status==='Lluvia'
-    ? `<button class="btn secondary" onclick="removeCalendarClassAction('${esc}')">Quitar suspensión</button><button class="btn secondary" onclick="closeModal()">Cerrar</button>`
-    : `<button class="btn" onclick="applyCalendarClassAction('${esc}','rain')">Suspendida por lluvia</button><button class="btn secondary" onclick="applyCalendarClassAction('${esc}','cancel')">Cancelada por el alumno</button><button class="btn secondary" onclick="deleteClass('${esc}')">Eliminar clase</button><button class="btn secondary" onclick="closeModal()">Cerrar</button>`;
-  s.innerHTML=`<h2>${c.grouped?'Clase grupal':(c.student||c.name||'Clase')}</h2><div class="muted" style="margin:6px 0 18px">${c.date.split('-').reverse().join('/')} · ${c.time||''} · ${c.duration||1} h</div><div class="actions" style="display:grid;gap:10px">${buttons}</div>`;
+    ? edit+'<button class="btn secondary" onclick="removeCalendarClassAction(\''+esc+'\')">Quitar suspensión</button><button class="btn secondary" onclick="closeModal()">Cerrar</button>'
+    : edit+'<button class="btn" onclick="applyCalendarClassAction(\''+esc+'\',\'rain\')">Suspendida por lluvia</button><button class="btn secondary" onclick="applyCalendarClassAction(\''+esc+'\',\'cancel\')">Cancelada por el alumno</button><button class="btn secondary" onclick="deleteClass(\''+esc+'\')">Eliminar clase</button><button class="btn secondary" onclick="closeModal()">Cerrar</button>';
+  s.innerHTML='<h2>'+(c.grouped?'Clase grupal':(c.student||c.name||'Clase'))+'</h2><div class="muted" style="margin:6px 0 18px">'+c.date.split('-').reverse().join('/')+' · '+(c.time||'')+' · '+(c.duration||1)+' h</div><div class="actions" style="display:grid;gap:10px">'+buttons+'</div>';
   document.getElementById('modal').classList.add('show');
 }
 
@@ -1669,7 +1671,7 @@ async function ensureGoogleCalendar(){
 function googleDateTime(date,time,durationHours){const start=new Date(`${date}T${(time||'00:00').slice(0,5)}:00`);const end=new Date(start.getTime()+Number(durationHours||1)*3600000);const iso=d=>{const z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`};return {start:iso(start),end:iso(end)} }
 function googleStatusTitle(summary,student,status){
   const prefix=status==='rain'?'☂️':status==='cancel'?'❌':'';
-  const raw=String(summary||'').replace(/^(?:☂️|❌)\\s*/u,'');
+  const raw=String(summary||'').replace(/^(?:☂️|❌)\s*/u,'');
   const parts=raw.split(' + ').map(x=>x.trim()).filter(Boolean);
   if(parts.length>1)return prefix?prefix+' '+parts.join(' + '):parts.join(' + ');
   const idx=parts.findIndex(x=>x===String(student||'').trim());
@@ -2363,7 +2365,7 @@ async function syncActivitiesToGoogle(){
 
 function toggleEscuelitaFields(type){const box=document.getElementById('escuelitaFields'),normal=document.getElementById('normalClassFields');if(!box)return;const on=type==='Escuelita';box.style.display=on?'block':'none';if(normal)normal.style.display=on?'none':'block';const date=normal?.querySelector('[name=date]');if(date)date.required=!on} async function deleteClass(id){const c=data.classes.find(x=>String(x.id)===String(id));if(!c)return;if(!confirm(`¿Eliminar la clase de ${c.student} del ${c.date}?`))return;try{if(googleCalendarId){const eid=c.googleEventId;let eventId=eid;if(!eventId&&isUuid(c.id)){const row=await supabaseClient.from('clases').select('google_event_id').eq('id',c.id).maybeSingle();eventId=row.data?.google_event_id||null}if(eventId){try{await googleApi(`calendars/${encodeURIComponent(googleCalendarId)}/events/${encodeURIComponent(eventId)}`,{method:'DELETE'})}catch(e){if(!isGoogleMissingResource(e))throw e}}}if(isUuid(c.id)){const {error}=await supabaseClient.from('clases').delete().eq('id',c.id);if(error)throw error}data.classes=data.classes.filter(x=>String(x.id)!==String(id));closeModal();await save()}catch(err){alert('No se pudo eliminar la clase: '+(err.message||err))}}
 
-async function saveClass(e){e.preventDefault();let v=vals(e.target),st=data.students.find(x=>String(x.id)===String(v.student)||x.name===v.student);data.classes.push({id:Date.now(),student:st?.name||v.student,date:v.date,time:v.time,duration:Number(v.duration),status:v.type||'Clase suelta',classType:v.type==='Clase grupal'?'group':'individual',note:v.note});closeModal();await save()}
+async function saveClass(e){e.preventDefault();let v=vals(e.target),st=data.students.find(x=>String(x.id)===String(v.student)||x.name===v.student);const names=st?recoveryParticipantNames(st,v.date):[String(v.student||'')],conflict=findClassScheduleConflict(names,v.date,v.time,Number(v.duration||1));if(conflict){alertClassScheduleConflict(conflict);return}data.classes.push({id:Date.now(),student:st?.name||v.student,date:v.date,time:v.time,duration:Number(v.duration),status:v.type||'Clase suelta',classType:v.type==='Clase grupal'||names.length>1?'group':'individual',grouped:names.length>1,note:(names.length>1?'[Grupo:'+names.join(' + ')+'] ':'')+(v.note||'')});closeModal();await save()}
 function getRainAvailableForStudent(studentId){
   const x=data.students.find(a=>String(a.id)===String(studentId));
   if(!x)return [];
@@ -2385,6 +2387,7 @@ async function saveReprogram(e){
   const x=data.students.find(a=>String(a.id)===String(v.student));
   const h=Number(v.hours||0);
   if(!x||!v.date||!v.time||h<=0)return;
+  const conflict=findClassScheduleConflict(recoveryParticipantNames(x,v.date),v.date,v.time,h);if(conflict){alertClassScheduleConflict(conflict);return}
   x.recoveredHours=Math.min(Number(x.rainHours||0),Number(x.recoveredHours||0)+h);
   data.classes.push({id:newUuid(),student:x.name,date:v.date,time:v.time,duration:h,status:'Recuperación',classType:x.tariff==='group'?'group':'individual',note:v.note||'Recuperación'});
   closeModal();
@@ -2397,7 +2400,7 @@ async function saveRainGeneral(e){
   if(!x)return;
   if(v.action==='recover'){
     const h=Number(v.hours||0);
-    if(!scheduleStudentRecovery(x,v.date,v.time,h,v.note||'Recuperación')){alert('Elegí una cantidad que todavía no esté programada en otra recuperación.');return;}
+    if(!scheduleStudentRecovery(x,v.date,v.time,h,v.note||'Recuperación')){if(!window.lastClassScheduleConflict)alert('Elegí una cantidad que todavía no esté programada en otra recuperación.');return;}
   }else{
     const h=Number(v.hours||0),selectedId=v.classToSuspend;
     const isFixed=String(selectedId||'').startsWith('fixed-');
@@ -2424,7 +2427,7 @@ async function saveRainGeneral(e){
   }
   closeModal(); await save();
 }
-async function saveRainStudent(e,id){e.preventDefault();let v=vals(e.target),x=data.students.find(a=>a.id==id),h=Number(v.hours||0);if(!x)return;if(v.action==='rain'||v.action==='cancel'){const selectedId=v.classToSuspend;const isFixed=String(selectedId||'').startsWith('fixed-');const original=isFixed?null:(selectedId?data.classes.find(c=>String(c.id)===String(selectedId)):null);let occDate=v.date,occTime='';if(isFixed){const parts=String(selectedId).split('-');occDate=parts.slice(-3).join('-');const f=x.fixedSchedule||{};const schedules=Array.isArray(f)?f:f.active?[f]:[];const idx=Number(parts[parts.length-4]);occTime=schedules[idx]?.time||'';}else if(original){occDate=original.date;occTime=original.time||'';}if(v.action==='rain'){x.rainHours=Number(x.rainHours||0)+h;const rainId=newUuid();data.rain.push({id:rainId,student:x.name,date:occDate,hours:h,note:v.note||'Suspensión por lluvia',recoveryId:null,originalClassId:original?.id||null,fixedOccurrenceId:isFixed?selectedId:null,fixedStudentId:isFixed?String(x.id):null,fixedTime:isFixed?occTime:null});if(original){original.status='Lluvia';original.note=(original.note?original.note+' · ':'')+'Suspendida por lluvia';original.rainSuspensionId=rainId;}}else{const cancelId=newUuid();data.cancellations.push({id:cancelId,student:x.name,date:occDate,hours:h,note:v.note||'Cancelada por el alumno',originalClassId:original?.id||null,fixedOccurrenceId:isFixed?selectedId:null,fixedStudentId:isFixed?String(x.id):null,fixedTime:isFixed?occTime:null});if(original){original.status='Cancelada';original.note=(original.note?original.note+' · ':'')+'Cancelada por el alumno';}}}else{if(!scheduleStudentRecovery(x,v.date,v.time,h,v.note||'Recuperación de lluvia')){alert('Elegí una cantidad que todavía no esté programada en otra recuperación.');return;}}closeModal();await save()}
+async function saveRainStudent(e,id){e.preventDefault();let v=vals(e.target),x=data.students.find(a=>a.id==id),h=Number(v.hours||0);if(!x)return;if(v.action==='rain'||v.action==='cancel'){const selectedId=v.classToSuspend;const isFixed=String(selectedId||'').startsWith('fixed-');const original=isFixed?null:(selectedId?data.classes.find(c=>String(c.id)===String(selectedId)):null);let occDate=v.date,occTime='';if(isFixed){const parts=String(selectedId).split('-');occDate=parts.slice(-3).join('-');const f=x.fixedSchedule||{};const schedules=Array.isArray(f)?f:f.active?[f]:[];const idx=Number(parts[parts.length-4]);occTime=schedules[idx]?.time||'';}else if(original){occDate=original.date;occTime=original.time||'';}if(v.action==='rain'){x.rainHours=Number(x.rainHours||0)+h;const rainId=newUuid();data.rain.push({id:rainId,student:x.name,date:occDate,hours:h,note:v.note||'Suspensión por lluvia',recoveryId:null,originalClassId:original?.id||null,fixedOccurrenceId:isFixed?selectedId:null,fixedStudentId:isFixed?String(x.id):null,fixedTime:isFixed?occTime:null});if(original){original.status='Lluvia';original.note=(original.note?original.note+' · ':'')+'Suspendida por lluvia';original.rainSuspensionId=rainId;}}else{const cancelId=newUuid();data.cancellations.push({id:cancelId,student:x.name,date:occDate,hours:h,note:v.note||'Cancelada por el alumno',originalClassId:original?.id||null,fixedOccurrenceId:isFixed?selectedId:null,fixedStudentId:isFixed?String(x.id):null,fixedTime:isFixed?occTime:null});if(original){original.status='Cancelada';original.note=(original.note?original.note+' · ':'')+'Cancelada por el alumno';}}}else{if(!scheduleStudentRecovery(x,v.date,v.time,h,v.note||'Recuperación de lluvia')){if(!window.lastClassScheduleConflict)alert('Elegí una cantidad que todavía no esté programada en otra recuperación.');return;}}closeModal();await save()}
 function fixedScheduleIndexFor(st,date,time,duration){
  const dt=new Date(date+'T12:00:00'),day=(dt.getDay()+6)%7;
  return studentSchedules(st).findIndex(f=>f?.active&&String(f.time||'').slice(0,5)===String(time||'').slice(0,5)&&Number(f.duration||1)===Number(duration||1)&&(Array.isArray(f.days)?f.days.map(Number):[Number(f.day)]).includes(day));
@@ -2481,9 +2484,44 @@ async function setRecoveryClassStatus(id,value){
  if(saved===false){c.status=previous;localStorage.setItem(KEY,JSON.stringify(data));renderAll();return}
  renderHomeStudents();renderClassesList();renderHome();
 }
-async function openClassDateEditor(occurrenceId,studentId,date,time,duration){
+function classOverlapStudentNames(c){
+ const group=String(c?.note||'').match(/^\[Grupo:([^\]]+)\]/)?.[1]?.split(' + ').map(x=>x.trim()).filter(Boolean);
+ return group?.length?group:[String(c?.student||'')].filter(Boolean);
+}
+function recoveryParticipantNames(student,date){
+ const month=String(date||'').slice(0,7),signature=student?.tariff==='group'?studentGroupSignature(student,month):'';
+ if(!signature||isStudentPausedForMonth(student,month))return [String(student?.name||'')].filter(Boolean);
+ const names=data.students.filter(st=>studentGroupSignature(st,month)===signature&&!isStudentPausedForMonth(st,month)).map(st=>String(st.name||'')).filter(Boolean);
+ return names.length?names:[String(student.name||'')].filter(Boolean);
+}
+function classClockMinutes(value){
+ const m=String(value||'').slice(0,5).match(/^(\d{1,2}):(\d{2})$/);
+ return m?Number(m[1])*60+Number(m[2]):null;
+}
+function findClassScheduleConflict(studentNames,date,time,duration,excludeIds=[]){
+ window.lastClassScheduleConflict=null;
+ const people=new Set((studentNames||[]).map(x=>String(x||'').trim().toLocaleLowerCase('es')).filter(Boolean));
+ const start=classClockMinutes(time),end=start+Math.max(0,Number(duration||1))*60;
+ if(!people.size||!date||start===null||!Number.isFinite(end))return null;
+ const excluded=new Set((excludeIds||[]).map(String));
+ const occurrences=classListOccurrences(0,0,String(date).slice(0,7));
+ for(const other of occurrences){
+  if(String(other.date)!==String(date)||excluded.has(String(other.id))||other.status==='Lluvia'||other.status==='Cancelada')continue;
+  const otherStart=classClockMinutes(other.time),otherEnd=otherStart+Math.max(0,Number(other.duration||1))*60;
+  if(otherStart===null||!(start<otherEnd&&otherStart<end))continue;
+  const shared=classOverlapStudentNames(other).find(name=>people.has(String(name).trim().toLocaleLowerCase('es')));
+  if(shared){window.lastClassScheduleConflict={name:shared,time:String(other.time||'').slice(0,5),duration:Number(other.duration||1)};return window.lastClassScheduleConflict;}
+ }
+ return null;
+}
+function alertClassScheduleConflict(conflict){
+ if(!conflict)return;
+ alert(conflict.name+' ya tiene una clase que se cruza en ese horario ('+conflict.time+' · '+Number(conflict.duration||1).toLocaleString('es-AR')+' h). Elegí otra fecha u hora para evitar el solapamiento.');
+}
+function openClassDateEditor(occurrenceId,studentId,date,time,duration){
  const modal=document.getElementById('modal'),sheet=document.getElementById('sheet');if(!modal||!sheet)return;
- sheet.innerHTML='<h2>Cambiar fecha y horario</h2><p class="muted">Se cambiará solo esta clase; el horario fijo y las demás fechas quedan igual.</p><form class="form" onsubmit="saveClassDate(event,&quot;'+escapePlanText(occurrenceId)+'&quot;,&quot;'+escapePlanText(studentId)+'&quot;,&quot;'+escapePlanText(date)+'&quot;,&quot;'+escapePlanText(time)+'&quot;,&quot;'+Number(duration||1)+'&quot;)"><label>Nueva fecha<input type="date" name="newDate" value="'+escapePlanText(date)+'" required></label><label>Nuevo horario<input type="time" name="newTime" value="'+escapePlanText(time)+'" required></label><div class="actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" type="submit">Guardar cambios</button></div></form>';
+ const c=data.classes.find(x=>String(x.id)===String(occurrenceId)),isRecovery=c&&isRecoveryClass(c);
+ sheet.innerHTML='<h2>'+(isRecovery?'Editar recuperación':'Cambiar fecha y horario')+'</h2><p class="muted">Se moverá esta clase y se conservará su estado'+(isRecovery?' de recuperación':'')+'. El horario fijo y las demás fechas quedan igual.</p><form class="form" onsubmit="saveClassDate(event,&quot;'+escapePlanText(occurrenceId)+'&quot;,&quot;'+escapePlanText(studentId)+'&quot;,&quot;'+escapePlanText(date)+'&quot;,&quot;'+escapePlanText(time)+'&quot;,&quot;'+Number(duration||1)+'&quot;)"><label>Nueva fecha<input type="date" name="newDate" value="'+escapePlanText(date)+'" required></label><label>Nuevo horario<input type="time" name="newTime" value="'+escapePlanText(time)+'" required></label><div class="actions"><button type="button" class="btn secondary" onclick="closeModal()">Cancelar</button><button class="btn" type="submit">Guardar cambios</button></div></form>';
  modal.classList.add('show');
 }
 async function saveClassDate(e,occurrenceId,studentId,oldDate,time,duration){
@@ -2492,12 +2530,34 @@ async function saveClassDate(e,occurrenceId,studentId,oldDate,time,duration){
  if(String(occurrenceId).startsWith('fixed-')){
   const parts=String(occurrenceId).split('-'),index=Number(parts[parts.length-4]),version=fixedScheduleVersions(student).find(v=>v.index===index&&oldDate>=v.from&&(!v.to||oldDate<v.to));
   if(!version){alert('No encontré el horario fijo correspondiente a esta clase.');return}
-  const members=student.tariff==='group'?data.students.filter(m=>m.tariff==='group'&&fixedOccurrenceDetails(m,oldDate,time,duration)):[student],group=members.length?members:[student];
-  for(const member of group){const memberVersion=fixedScheduleVersions(member).find(v=>oldDate>=v.from&&(!v.to||oldDate<v.to)&&String(v.schedule.time||'').slice(0,5)===String(time).slice(0,5)&&Number(v.schedule.duration||1)===Number(duration||1));if(!memberVersion)continue;const memberId='fixed-'+member.id+'-'+memberVersion.index+'-'+oldDate;data.fixedOverrides=(data.fixedOverrides||[]).filter(x=>String(x.fixedOccurrenceId)!==memberId);data.fixedOverrides.push({id:memberId,fixedOccurrenceId:memberId,fixedStudentId:String(member.id),student:member.name,date:oldDate,time:String(time).slice(0,5),duration:Number(duration||1),status:'moved',note:'Fecha u horario cambiado desde Clases del mes'});}
-  const groupLabel=group.length>1?'[Grupo:'+group.map(m=>m.name).join(' + ')+'] ':'';
-  data.classes.push({id:newUuid(),student:student.name,date:newDate,time:newTime,duration:Number(duration||1),status:group.length>1?'Clase grupal':'Clase suelta',classType:group.length>1?'group':'individual',grouped:group.length>1,note:groupLabel+'Clase reprogramada desde horario fijo'});
+  const members=student.tariff==='group'?data.students.filter(m=>m.tariff==='group'&&fixedOccurrenceDetails(m,oldDate,time,duration)&&!isStudentPausedForMonth(m,oldDate.slice(0,7))):[student],group=members.length?members:[student];
+  const oldMembers=group.map(member=>{
+   const v=fixedScheduleVersions(member).find(x=>oldDate>=x.from&&(!x.to||oldDate<x.to)&&String(x.schedule.time||'').slice(0,5)===String(time).slice(0,5)&&Number(x.schedule.duration||1)===Number(duration||1));
+   if(!v)return null;
+   const id='fixed-'+member.id+'-'+v.index+'-'+oldDate;
+   return {member,id,state:currentStudentClassState(id,member.id)};
+  }).filter(Boolean),oldMemberIds=oldMembers.map(x=>x.id);
+  const conflict=findClassScheduleConflict(group.map(m=>m.name),newDate,newTime,duration,oldMemberIds);if(conflict){alertClassScheduleConflict(conflict);return}
+  for(const entry of oldMembers){
+   const {member,id:memberId}=entry;
+   data.fixedOverrides=(data.fixedOverrides||[]).filter(x=>String(x.fixedOccurrenceId)!==memberId);
+   data.fixedOverrides.push({id:memberId,fixedOccurrenceId:memberId,fixedStudentId:String(member.id),student:member.name,date:oldDate,time:String(time).slice(0,5),duration:Number(duration||1),status:'moved',note:'Fecha u horario cambiado desde Clases del mes'});
+  }
+  for(const state of ['normal','rain','cancel']){
+   const subset=oldMembers.filter(x=>x.state===state);if(!subset.length)continue;
+   const movedId=newUuid(),membersForEvent=subset.map(x=>x.member),groupLabel=membersForEvent.length>1?'[Grupo:'+membersForEvent.map(m=>m.name).join(' + ')+'] ':'';
+   const status=state==='rain'?'Lluvia':state==='cancel'?'Cancelada':membersForEvent.length>1?'Clase grupal':'Clase suelta';
+   data.classes.push({id:movedId,student:membersForEvent[0].name,date:newDate,time:newTime,duration:Number(duration||1),status,classType:membersForEvent.length>1?'group':'individual',grouped:membersForEvent.length>1,note:groupLabel+'Clase reprogramada desde horario fijo'});
+   if(state==='rain'||state==='cancel'){
+    const source=state==='rain'?data.rain:data.cancellations;
+    for(const row of source||[])if(subset.some(x=>x.id===String(row.fixedOccurrenceId||''))){row.fixedOccurrenceId=null;row.originalClassId=movedId;row.date=newDate;row.time=newTime;row.fixedTime=newTime}
+   }
+  }
  }else{
-  const c=data.classes.find(x=>String(x.id)===String(occurrenceId));if(!c){alert('No encontré esta clase para cambiar la fecha.');return}c.date=newDate;c.time=newTime;
+  const c=data.classes.find(x=>String(x.id)===String(occurrenceId));if(!c){alert('No encontré esta clase para cambiar la fecha.');return}
+  const conflict=findClassScheduleConflict(classOverlapStudentNames(c),newDate,newTime,c.duration||duration,[c.id]);if(conflict){alertClassScheduleConflict(conflict);return}
+  c.date=newDate;c.time=newTime;
+  for(const row of [...(data.rain||[]),...(data.cancellations||[])])if(String(row.originalClassId||'')===String(c.id)){row.date=newDate;row.time=newTime;if(row.fixedTime)row.fixedTime=newTime}
  }
  closeModal();renderAll();const saved=await save();if(saved!==false)showSaveNotice('Fecha y horario de esta clase actualizados.');
 }
@@ -2524,7 +2584,7 @@ async function setStudentClassStatus(occurrenceId,status,studentId){
  if(window.currentStudentGroupIds?.length)renderStudentGroupDetail();else renderStudentDetail();
  renderHomeStudents();renderHome();renderClassesList();
 }
-async function saveStudentRecovery(e,id){e.preventDefault();const v=vals(e.target),x=data.students.find(a=>String(a.id)===String(id));if(!x)return;const hours=Number(v.hours||0),pending=pendingHours(x);if(hours<0.5||Math.abs(hours*2-Math.round(hours*2))>1e-8||hours>pending||hours>maxSchedulableRecoveryHours(x)||!scheduleStudentRecovery(x,v.date,v.time,hours,v.note||'Recuperación de lluvia')){alert('Elegí al menos 30 minutos, en bloques de media hora, sin superar las horas todavía disponibles.');return}closeModal();await save();renderStudentDetail()} async function togglePaid(id){
+async function saveStudentRecovery(e,id){e.preventDefault();const v=vals(e.target),x=data.students.find(a=>String(a.id)===String(id));if(!x)return;const hours=Number(v.hours||0),pending=pendingHours(x);if(hours<0.5||Math.abs(hours*2-Math.round(hours*2))>1e-8||hours>pending||hours>maxSchedulableRecoveryHours(x)){alert('Elegí al menos 30 minutos, en bloques de media hora, sin superar las horas todavía disponibles.');return}if(!scheduleStudentRecovery(x,v.date,v.time,hours,v.note||'Recuperación de lluvia')){if(!window.lastClassScheduleConflict)alert('Elegí una cantidad que todavía no esté programada en otra recuperación.');return}closeModal();await save();renderStudentDetail()} async function togglePaid(id){
  const x=data.students.find(a=>String(a.id)===String(id));if(!x)return;
  const current=monthKey(),type=x.tariff||'individual';
  if(!x.paid){
