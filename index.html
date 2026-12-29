@@ -1955,7 +1955,9 @@ async function syncFixedSuspensionsToGoogle(){
   for(const item of items){item.googleEventId=savedId;item.status=status}
   changed=true;
  }
- if(changed||data.fixedOverrides?.length||obsoleteRecoveryOverrides.length)await setConfig('estados_clases_fijas',JSON.stringify(data.fixedOverrides||[]));
+ const restoreOncePending=(data.fixedOverrides||[]).some(x=>x.restoreOnce);
+ if(restoreOncePending)data.fixedOverrides=(data.fixedOverrides||[]).filter(x=>!x.restoreOnce);
+ if(changed||restoreOncePending||data.fixedOverrides?.length||obsoleteRecoveryOverrides.length)await setConfig('estados_clases_fijas',JSON.stringify(data.fixedOverrides||[]));
 }
 async function syncFixedSchedulesToGoogle(){
   const key='google_fixed_event_ids';
@@ -2826,6 +2828,7 @@ let appEntered=false; async function enterApp(){
  try{oauthHandled=await handleGoogleOAuthCallback();if(oauthHandled)alert('Google Calendar conectado. Tus clases se sincronizarán automáticamente.')}
  catch(e){console.error('Google OAuth callback:',e);alert('No se pudo conectar Google Calendar: '+(e.message||e));window.history.replaceState({},document.title,window.location.pathname)}
  if(googleToken&&!oauthHandled&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)!=='1'&&!localStorage.getItem('mcGoogleLastFullSyncAt'))queueGoogleCalendarSync(0,{full:true});
+ if(googleToken&&(data.fixedOverrides||[]).some(x=>x.restoreOnce))queueGoogleCalendarSync(0,{fixedSuspensions:true});
  renderAll();
 }
 function initAuth(){hideAuthError();authLoading.style.display='none';authGate.style.display='flex'}
