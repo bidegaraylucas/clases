@@ -385,8 +385,17 @@ body.dark .home-student:hover,body.theme-pastel .home-student:hover,body.dark .h
 .home-student-overview .home-detail-row>span:first-child,.home-pause-row>b{font-weight:750;color:var(--text)}
 .home-student-overview .home-detail-row{min-height:42px}
 .recovery-class-state{min-width:210px;max-width:280px}
-@media(max-width:560px){.recovery-class-state{width:100%;max-width:none}}</style></head><body><div id="authGate"><div id="authCard"><h2>Mis Clases</h2><div class="sub">Iniciá sesión para acceder a tus clases.</div><form id="authForm"><input id="authEmail" type="email" placeholder="Email" autocomplete="email" required><input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password" required><div id="authError"></div><button class="btn" type="submit">Iniciar sesión</button><div id="authLoading">Comprobando sesión…</div></form></div></div><div class="app"><header><div><h1>Mis Clases</h1></div><button class="btn secondary" onclick="openModal('settings')"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M19 13.5a7.7 7.7 0 0 0 0-3l2-1.2-2-3.4-2.2 1a7.7 7.7 0 0 0-2.6-1.5L14 3h-4l-.2 2.4a7.7 7.7 0 0 0-2.6 1.5L5 5.9 3 9.3l2 1.2a7.7 7.7 0 0 0 0 3l-2 1.2 2 3.4 2.2-1a7.7 7.7 0 0 0 2.6 1.5L10 21h4l.2-2.4a7.7 7.7 0 0 0 2.6-1.5l2.2 1 2-3.4-2-1.2Z"></path></svg></button></header><main>
-<section id="home" class="screen active"><div class="grid" id="stats"></div><div class="section" id="homeArrearsSection" hidden><div class="sectionhead"><div><h2>Pagos pendientes de meses anteriores</h2><div class="sub">Avisos de meses anteriores que todavía no se cobraron.</div></div></div><div id="homeArrearsList" class="list"></div></div><div class="section"><div class="sectionhead"><div><h2>Alumnos</h2><div class="sub">Cada ficha reúne horarios, pagos y recuperaciones.</div></div><div class="actions" style="margin:0"><button class="btn small secondary" onclick="openModal('activity')">+ Escuelita</button><button class="btn small" onclick="openModal('student')">+ Alumno</button></div></div><details class="home-list-disclosure" id="homeStudentDisclosure"><summary><b>Lista de alumnos</b><span class="disclosure-count" id="homeStudentCount">0 alumnos</span></summary><div class="home-list-content"><div class="toolbar home-student-toolbar"><input class="search" id="homeStudentSearch" placeholder="Buscar alumno..." oninput="renderHomeStudents()"><label class="home-month-filter"><span>Mes</span><input type="month" id="homeClassesMonth" value="" onchange="renderHomeStudents()" aria-label="Mes de clases"></label></div><div id="homeStudentList" class="list"></div></div></details></div><div class="section"><details class="home-list-disclosure" id="homeDebtDisclosure"><summary><b>Horas por recuperar</b><span class="disclosure-count" id="homeDebtCount">0 h</span></summary><div class="home-list-content" id="homeDebt"></div></details></div><div class="section" id="homeSeasonal"></div><div class="section" id="homeActivities"></div></section>
+@media(max-width:560px){.recovery-class-state{width:100%;max-width:none}}.schedule-review{border-color:var(--line)}
+.schedule-conflict-card{display:grid;gap:10px;padding:13px 15px;border-color:rgba(176,45,65,.45)}
+.schedule-conflict-heading{align-items:flex-start}
+.schedule-conflict-heading>div{display:grid;gap:2px}
+.schedule-conflict-event{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;border-top:1px solid var(--line)}
+.schedule-conflict-event>div{display:grid;gap:2px;min-width:0}
+.schedule-conflict-event .btn{flex:0 0 auto}
+.schedule-clear{display:block;padding:6px 2px}
+@media(max-width:560px){.schedule-conflict-event{align-items:stretch;flex-direction:column}.schedule-conflict-event .btn{width:100%}.schedule-conflict-heading{gap:8px}}
+</style></head><body><div id="authGate"><div id="authCard"><h2>Mis Clases</h2><div class="sub">Iniciá sesión para acceder a tus clases.</div><form id="authForm"><input id="authEmail" type="email" placeholder="Email" autocomplete="email" required><input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password" required><div id="authError"></div><button class="btn" type="submit">Iniciar sesión</button><div id="authLoading">Comprobando sesión…</div></form></div></div><div class="app"><header><div><h1>Mis Clases</h1></div><button class="btn secondary" onclick="openModal('settings')"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M19 13.5a7.7 7.7 0 0 0 0-3l2-1.2-2-3.4-2.2 1a7.7 7.7 0 0 0-2.6-1.5L14 3h-4l-.2 2.4a7.7 7.7 0 0 0-2.6 1.5L5 5.9 3 9.3l2 1.2a7.7 7.7 0 0 0 0 3l-2 1.2 2 3.4 2.2-1a7.7 7.7 0 0 0 2.6 1.5L10 21h4l.2-2.4a7.7 7.7 0 0 0 2.6-1.5l2.2 1 2-3.4-2-1.2Z"></path></svg></button></header><main>
+<section id="home" class="screen active"><div class="grid" id="stats"></div><div class="section"><details class="home-list-disclosure schedule-review" id="homeConflictDisclosure"><summary><b>Revisar agenda</b><span class="disclosure-count" id="homeConflictCount">Cargando</span></summary><div class="home-list-content" id="homeConflictList"></div></details></div><div class="section" id="homeArrearsSection" hidden><div class="sectionhead"><div><h2>Pagos pendientes de meses anteriores</h2><div class="sub">Avisos de meses anteriores que todavía no se cobraron.</div></div></div><div id="homeArrearsList" class="list"></div></div><div class="section"><div class="sectionhead"><div><h2>Alumnos</h2><div class="sub">Cada ficha reúne horarios, pagos y recuperaciones.</div></div><div class="actions" style="margin:0"><button class="btn small secondary" onclick="openModal('activity')">+ Escuelita</button><button class="btn small" onclick="openModal('student')">+ Alumno</button></div></div><details class="home-list-disclosure" id="homeStudentDisclosure"><summary><b>Lista de alumnos</b><span class="disclosure-count" id="homeStudentCount">0 alumnos</span></summary><div class="home-list-content"><div class="toolbar home-student-toolbar"><input class="search" id="homeStudentSearch" placeholder="Buscar alumno..." oninput="renderHomeStudents()"><label class="home-month-filter"><span>Mes</span><input type="month" id="homeClassesMonth" value="" onchange="renderHomeStudents()" aria-label="Mes de clases"></label></div><div id="homeStudentList" class="list"></div></div></details></div><div class="section"><details class="home-list-disclosure" id="homeDebtDisclosure"><summary><b>Horas por recuperar</b><span class="disclosure-count" id="homeDebtCount">0 h</span></summary><div class="home-list-content" id="homeDebt"></div></details></div><div class="section" id="homeSeasonal"></div><div class="section" id="homeActivities"></div></section>
 <section id="students" class="screen"><div class="sectionhead"><div><h2>Mi semana</h2><div class="sub">Agenda semanal de clases</div></div></div><div class="week-toolbar"><button class="btn secondary small" onclick="changeClassWeek(-1)" aria-label="Semana anterior">‹</button><b id="classWeekTitle"></b><span class="muted" id="classWeekRange"></span><button class="btn secondary small" onclick="changeClassWeek(1)" aria-label="Semana siguiente">›</button><button class="btn small" onclick="goToCurrentWeek()">Hoy</button></div><div id="classWeekDays" class="week-days"></div><div class="class-list-date selected-day-title" id="classWeekDayTitle"></div><div id="classWeekList" class="list"></div></section>
 <section id="studentDetail" class="screen"><div class="sectionhead"><button class="btn secondary small" onclick="backToStudents()">‹ Agenda</button><div id="studentDetailTitle"></div></div><div id="studentDetailBody"></div></section>
 <section id="money" class="screen"><div class="sectionhead"><div><h2>Finanzas</h2><div class="sub">Tarifas y movimientos registrados</div></div><button class="btn small" onclick="openModal('payment')">+ Pago</button></div><div class="section"><div class="sectionhead"><h2>Tarifas</h2><button class="btn small secondary" onclick="openModal('rates')">Editar</button></div><div id="ratesBox"></div></div><div class="section"><h2 style="margin-bottom:11px">Movimientos</h2><div id="paymentsList"></div></div></section>
@@ -887,6 +896,7 @@ function renderHome(){
  const regularCollected=data.payments.filter(p=>p.type!=='activity'&&paymentMonth(p)===monthKey()).reduce((sum,p)=>sum+Number(p.amount||0),0),collected=regularCollected+activityCollectedTotal()+seasonalCollectedTotal();
  const regularPending=data.students.reduce((sum,x)=>sum+studentMonthDue(x),0),pending=regularPending+activityPendingTotal()+seasonalPendingTotal(),debts=pendingDebtEntries(),pendingTotal=debts.reduce((sum,x)=>sum+Number(x.hours||0),0);
  const arrearsSection=document.getElementById('homeArrearsSection'),arrearsList=document.getElementById('homeArrearsList'),arrears=data.monthlyBilling?.arrears||[];if(arrearsSection)arrearsSection.hidden=!arrears.length;if(arrearsList)arrearsList.innerHTML=arrears.map((a,i)=>'<div class="card row between"><div><b>'+escapePlanText(a.student)+'</b><div class="muted">Pendiente de '+new Date(Number(a.month.slice(0,4)),Number(a.month.slice(5,7))-1,1).toLocaleDateString('es-AR',{month:'long',year:'numeric'})+'</div></div><div class="actions" style="margin:0"><b>'+money(a.amount)+'</b><button class="btn small" onclick="markArrearPaid('+i+')">Marcar cobrado</button></div></div>').join('');document.getElementById('stats').innerHTML='<div class="stat"><span>Alumnos activos</span><b>'+data.students.length+'</b></div><div class="stat clickable-stat" role="button" tabindex="0" onclick="document.getElementById(\'homeDebt\')?.scrollIntoView({behavior:\'smooth\'})"><span>Horas por recuperar</span><b>'+pendingTotal+'</b></div><div class="stat"><span>Cobrado este mes</span><b>'+money(collected)+'</b></div><div class="stat"><span>Por cobrar</span><b>'+money(pending)+'</b></div>';
+ renderHomeScheduleConflicts();
  renderHomeStudents();
  const debt=document.getElementById('homeDebt');
  if(debt)debt.innerHTML=debts.length?debts.map(x=>'<button class="card row between debt-summary home-debt-card" type="button" onclick="openRainDebtOverview(&quot;'+escapePlanText(x.primary.id)+'&quot;)"><span><b>'+escapePlanText(x.label)+'</b><span class="muted">'+(x.group?'Suspensión grupal · ver recuperación':'Ver suspensiones pendientes')+'</span></span><b class="debt-hours">'+x.hours+' h</b></button>').join(''):'<div class="card empty">No hay horas pendientes de recuperar.</div>';
@@ -895,6 +905,57 @@ function renderHome(){
  renderActivityManager();
 }
 
+function formatOccurrenceTimeRange(c){
+ const start=classClockMinutes(c?.time),duration=Number(c?.duration||1);
+ if(start===null)return String(c?.time||'Hora sin cargar');
+ const end=start+duration*60,pad=n=>String((Math.floor(n/60)%24+24)%24).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
+ return pad(start)+'–'+pad(end);
+}
+function findAgendaOverlaps(){
+ const events=classListOccurrences(90,365).filter(c=>{
+  const status=String(c.status||'').toLocaleLowerCase('es');
+  return c.date&&classClockMinutes(c.time)!==null&&!status.includes('lluvia')&&!status.includes('suspend')&&!status.includes('cancel');
+ });
+ const byDate=new Map();
+ for(const item of events){if(!byDate.has(item.date))byDate.set(item.date,[]);byDate.get(item.date).push(item)}
+ const found=new Map();
+ for(const [date,items] of byDate){
+  items.sort((a,b)=>classClockMinutes(a.time)-classClockMinutes(b.time));
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+   const a=items[i],b=items[j];if(String(a.id)===String(b.id))continue;
+   const startA=classClockMinutes(a.time),startB=classClockMinutes(b.time),endA=startA+Number(a.duration||1)*60,endB=startB+Number(b.duration||1)*60;
+   if(!(startA<endB&&startB<endA))continue;
+   const namesA=classOverlapStudentNames(a),namesB=new Set(classOverlapStudentNames(b).map(x=>String(x).trim().toLocaleLowerCase('es')));
+   const shared=namesA.filter(x=>namesB.has(String(x).trim().toLocaleLowerCase('es')));if(!shared.length)continue;
+   const ids=[String(a.id),String(b.id)].sort(),key=date+'|'+ids.join('|'),existing=found.get(key);
+   if(existing){for(const name of shared)if(!existing.names.includes(name))existing.names.push(name)}
+   else found.set(key,{date,a,b,names:shared.slice()});
+  }
+ }
+ return [...found.values()].sort((x,y)=>(x.date+String(x.a.time||'')).localeCompare(y.date+String(y.a.time||'')));
+}
+function scheduleConflictEventLabel(c){
+ if(isRecoveryClass(c))return 'Recuperación'+(isRecoveryCompleted(c)?' · realizada':' · programada');
+ if(c.status==='Fija')return 'Clase fija';
+ return String(c.status||'Clase');
+}
+function scheduleConflictEditButton(c){
+ const studentId=c.studentId||data.students.find(st=>String(st.name)===String(c.student||''))?.id;
+ if(!studentId)return '<span class="muted">No se pudo identificar al alumno</span>';
+ return '<button type="button" class="btn secondary small" onclick="openClassDateEditor(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(studentId)+'&quot;,&quot;'+escapePlanText(c.date)+'&quot;,&quot;'+escapePlanText(c.time||'')+'&quot;,&quot;'+Number(c.duration||1)+'&quot;)">Editar fecha y hora</button>';
+}
+function renderHomeScheduleConflicts(){
+ const disclosure=document.getElementById('homeConflictDisclosure'),count=document.getElementById('homeConflictCount'),list=document.getElementById('homeConflictList');if(!disclosure||!count||!list)return;
+ const wasOpen=disclosure.open,conflicts=findAgendaOverlaps();
+ count.textContent=conflicts.length?conflicts.length+' '+(conflicts.length===1?'cruce para revisar':'cruces para revisar'):'Sin cruces';
+ list.innerHTML=conflicts.length?conflicts.map(item=>{
+  const date=new Date(item.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const names=item.names.map(escapePlanText).join(' + ');
+  const eventRow=c=>'<div class="schedule-conflict-event"><div><b>'+formatOccurrenceTimeRange(c)+'</b><span class="muted">'+escapePlanText(scheduleConflictEventLabel(c))+(c.student?' · '+escapePlanText(c.student):'')+'</span></div>'+scheduleConflictEditButton(c)+'</div>';
+  return '<article class="card schedule-conflict-card"><div class="row between schedule-conflict-heading"><div><b>'+names+'</b><span class="muted">'+escapePlanText(date)+'</span></div><span class="badge red">Se pisan</span></div>'+eventRow(item.a)+eventRow(item.b)+'</article>';
+ }).join(''):'<div class="muted schedule-clear">No se ven clases ni recuperaciones superpuestas en la agenda guardada.</div>';
+ disclosure.open=conflicts.length>0||wasOpen;
+}
 function renderHomeStudents(){
  const disclosure=document.getElementById('homeStudentDisclosure'),wasOpen=!!disclosure?.open,count=document.getElementById('homeStudentCount');if(count)count.textContent=data.students.length+' '+(data.students.length===1?'alumno':'alumnos');
  const host=document.getElementById('homeStudentList');if(!host)return;
