@@ -394,6 +394,7 @@ body.dark .home-student:hover,body.theme-pastel .home-student:hover,body.dark .h
 .schedule-conflict-event .btn{flex:0 0 auto}
 .schedule-clear{display:block;padding:6px 2px}
 @media(max-width:560px){.schedule-conflict-event{align-items:stretch;flex-direction:column}.schedule-conflict-event .btn{width:100%}.schedule-conflict-heading{gap:8px}}
+.recovery-date-warning{margin-top:5px;color:var(--danger,#a3333d);font-weight:700}
 </style></head><body><div id="authGate"><div id="authCard"><h2>Mis Clases</h2><div class="sub">Iniciá sesión para acceder a tus clases.</div><form id="authForm"><input id="authEmail" type="email" placeholder="Email" autocomplete="email" required><input id="authPassword" type="password" placeholder="Contraseña" autocomplete="current-password" required><div id="authError"></div><button class="btn" type="submit">Iniciar sesión</button><div id="authLoading">Comprobando sesión…</div></form></div></div><div class="app"><header><div><h1>Mis Clases</h1></div><button class="btn secondary" onclick="openModal('settings')"><svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"></path><path d="M19 13.5a7.7 7.7 0 0 0 0-3l2-1.2-2-3.4-2.2 1a7.7 7.7 0 0 0-2.6-1.5L14 3h-4l-.2 2.4a7.7 7.7 0 0 0-2.6 1.5L5 5.9 3 9.3l2 1.2a7.7 7.7 0 0 0 0 3l-2 1.2 2 3.4 2.2-1a7.7 7.7 0 0 0 2.6 1.5L10 21h4l.2-2.4a7.7 7.7 0 0 0 2.6-1.5l2.2 1 2-3.4-2-1.2Z"></path></svg></button></header><main>
 <section id="home" class="screen active"><div class="grid" id="stats"></div><div class="section"><details class="home-list-disclosure schedule-review" id="homeConflictDisclosure"><summary><b>Revisar agenda</b><span class="disclosure-count" id="homeConflictCount">Cargando</span></summary><div class="home-list-content" id="homeConflictList"></div></details></div><div class="section" id="homeArrearsSection" hidden><div class="sectionhead"><div><h2>Pagos pendientes de meses anteriores</h2><div class="sub">Avisos de meses anteriores que todavía no se cobraron.</div></div></div><div id="homeArrearsList" class="list"></div></div><div class="section"><div class="sectionhead"><div><h2>Alumnos</h2><div class="sub">Cada ficha reúne horarios, pagos y recuperaciones.</div></div><div class="actions" style="margin:0"><button class="btn small secondary" onclick="openModal('activity')">+ Escuelita</button><button class="btn small" onclick="openModal('student')">+ Alumno</button></div></div><details class="home-list-disclosure" id="homeStudentDisclosure"><summary><b>Lista de alumnos</b><span class="disclosure-count" id="homeStudentCount">0 alumnos</span></summary><div class="home-list-content"><div class="toolbar home-student-toolbar"><input class="search" id="homeStudentSearch" placeholder="Buscar alumno..." oninput="renderHomeStudents()"><label class="home-month-filter"><span>Mes</span><input type="month" id="homeClassesMonth" value="" onchange="renderHomeStudents()" aria-label="Mes de clases"></label></div><div id="homeStudentList" class="list"></div></div></details></div><div class="section"><details class="home-list-disclosure" id="homeDebtDisclosure"><summary><b>Horas por recuperar</b><span class="disclosure-count" id="homeDebtCount">0 h</span></summary><div class="home-list-content" id="homeDebt"></div></details></div><div class="section" id="homeSeasonal"></div><div class="section" id="homeActivities"></div></section>
 <section id="students" class="screen"><div class="sectionhead"><div><h2>Mi semana</h2><div class="sub">Agenda semanal de clases</div></div></div><div class="week-toolbar"><button class="btn secondary small" onclick="changeClassWeek(-1)" aria-label="Semana anterior">‹</button><b id="classWeekTitle"></b><span class="muted" id="classWeekRange"></span><button class="btn secondary small" onclick="changeClassWeek(1)" aria-label="Semana siguiente">›</button><button class="btn small" onclick="goToCurrentWeek()">Hoy</button></div><div id="classWeekDays" class="week-days"></div><div class="class-list-date selected-day-title" id="classWeekDayTitle"></div><div id="classWeekList" class="list"></div></section>
@@ -471,14 +472,18 @@ function recoveryEndTime(c){
  if(start.getFullYear()!==Number(year)||start.getMonth()!==Number(month)-1||start.getDate()!==Number(day)||start.getHours()!==Number(hour)||start.getMinutes()!==Number(minute))return null;
  return new Date(start.getTime()+Math.max(0,Number(c.duration||0))*3600000);
 }
+function recoveryHasDateBeforeOrigin(c){
+ if(!c?.date)return false;
+ return allocationsForRecovery(c).some(a=>{const origin=(data.rain||[]).find(r=>String(r.id||'')===String(a.rainId));return origin?.date&&String(c.date)<String(origin.date)});
+}
 function isRecoveryCompleted(c,now=new Date()){
  if(!(now instanceof Date))now=new Date();
  if(!c?.plannedRecovery||!c.date)return false;
  const status=String(c.status||'').toLocaleLowerCase('es');
  if(status==='cancelada')return true;
+ if(recoveryHasDateBeforeOrigin(c))return false;
  const end=recoveryEndTime(c),finished=end?now.getTime()>=end.getTime():c.date<localDateKey();
- if(!finished)return false;
- return true;
+ return !!finished;
 }
 function recoveryAllocationHours(c,rainId){
  const allocations=Array.isArray(c?.recoveryRainAllocations)?c.recoveryRainAllocations:null;
@@ -500,7 +505,12 @@ function recoveryNote(note,rainId,allocations){
  if(Array.isArray(allocations)&&allocations.length)value+=`\n[[recuperacion-asignaciones:${encodeURIComponent(JSON.stringify(allocations))}]]`;
  return value;
 }
-function pendingHours(x){const completed=(data.classes||[]).filter(c=>c.student===x.name&&isRecoveryCompleted(c)).reduce((sum,c)=>sum+Number(c.duration||0),0);return Math.max(0,Number(x.rainHours||0)-Number(x.recoveredHours||0)-completed);}
+function pendingHours(x){
+ const records=(data.rain||[]).filter(r=>String(r.student||'')===String(x.name)||String(r.studentId||r.fixedStudentId||'')===String(x.id));
+ if(records.length)return rainDebtRows(x,true).reduce((sum,row)=>sum+Number(row.hours||0),0);
+ const completed=(data.classes||[]).filter(c=>c.student===x.name&&isRecoveryCompleted(c)).reduce((sum,c)=>sum+Number(c.duration||0),0);
+ return Math.max(0,Number(x.rainHours||0)-Number(x.recoveredHours||0)-completed);
+}
 function fixedOccurrences(y,m){let out=[];let last=new Date(y,m+1,0).getDate();data.students.forEach(st=>{if(isStudentPausedForMonth(st,`${y}-${String(m+1).padStart(2,'0')}`))return;for(const v of fixedScheduleVersions(st)){const sch=v.schedule;if(!sch?.active||!sch.time)continue;let days=sch.days||[];for(let d=1;d<=last;d++){let dt=new Date(y,m,d),dow=(dt.getDay()+6)%7,date=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(!days.map(Number).includes(dow)||date<v.from||(v.to&&date>=v.to)||(st.startDate&&date<st.startDate))continue;let fixedId='fixed-'+st.id+'-'+v.index+'-'+date,override=(data.fixedOverrides||[]).find(x=>String(x.fixedOccurrenceId||'')===fixedId),suspended=(data.rain||[]).some(r=>String(r.fixedOccurrenceId||'')===fixedId),cancelled=(data.cancellations||[]).some(r=>String(r.fixedOccurrenceId||'')===fixedId),exists=data.classes.some(c=>c.date===date&&c.time===sch.time&&c.student===st.name);if(!exists&&!suspended&&!cancelled&&override?.status!=='moved')out.push({id:fixedId,student:st.name,date,time:sch.time,duration:Number(sch.duration||1),status:'Fija',note:'Horario fijo'});}}});return out;}function fixedOccurrencesRange(studentName,days=60,pastDays=31){let out=[];let start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-pastDays);for(let i=0;i<days+pastDays;i++){let dt=new Date(start);dt.setDate(start.getDate()+i);let y=dt.getFullYear(),m=dt.getMonth(),d=dt.getDate();for(const c of fixedOccurrences(y,m)){if(c.student===studentName&&c.date===`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`)out.push(c)}}return out;}let viewDate=new Date(new Date().getFullYear(),new Date().getMonth(),1);function isUuid(v){return typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)}
 function newUuid(){return crypto.randomUUID()}
 async function runLimited(items,limit,worker){let next=0;const tasks=Array.from({length:Math.min(limit,items.length)},async()=>{while(next<items.length){const index=next++;await worker(items[index],index)}});await Promise.all(tasks)}
@@ -539,7 +549,7 @@ async function syncToSupabase(){
       if(!isUuid(c.id)) c.id=newUuid();
       const st=data.students.find(x=>x.name===c.student); if(!st)return;
       const tipo=(isRecoveryClass(c)||c.status==='recuperacion')?'recuperacion':'individual';
-      const estado=(c.status==='Lluvia'||c.status==='suspendida')?'suspendida':(c.status==='Cancelada'||c.status==='cancelada')?'cancelada':(c.status==='Recuperada'||c.status==='realizada')?'realizada':'programada';
+      const estado=(c.status==='Lluvia'||c.status==='suspendida')?'suspendida':(c.status==='Cancelada'||c.status==='cancelada')?'cancelada':(isRecoveryClass(c)?(isRecoveryCompleted(c)?'realizada':'programada'):((c.status==='Recuperada'||c.status==='realizada')?'realizada':'programada'));
       const notas=c.plannedRecovery?recoveryNote(c.note,c.recoveryRainId,c.recoveryRainAllocations):c.note||null;
       const {error}=await supabaseClient.from('clases').upsert({id:c.id,alumno_id:st.id,fecha:c.date,hora:c.time||'00:00',duracion_minutos:Math.round(Number(c.duration||1)*60),tipo,estado,notas},{onConflict:'id'});
       if(error) throw error;
@@ -625,20 +635,21 @@ async function save(){
   }finally{appSaveInProgress--}
 }
 function money(n){return '$'+Number(n||0).toLocaleString('es-AR')}function initials(n){return n.split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()}function go(id,btn){const screen=document.getElementById(id);if(!screen)return;document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));screen.classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');renderAll()}function renderAll(){if(data.monthlyBilling&&data.monthlyBilling.month!==monthKey()){applyMonthlyBilling({});setTimeout(()=>save(),0)}renderHome();renderClassesList();renderMoney();renderPlans();scheduleRecoveryDayRefresh()}function rainDebtRows(student,includeEmpty=false){
- const records=(data.rain||[]).filter(r=>String(r.student||'')===String(student.name)||String(r.studentId||'')===String(student.id));
+ const records=(data.rain||[]).filter(r=>String(r.student||'')===String(student.name)||String(r.studentId||r.fixedStudentId||'')===String(student.id));
  const ordered=records.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.fixedTime||a.time||'').localeCompare(String(b.fixedTime||b.time||'')));
- const known=ordered.reduce((sum,r)=>sum+Number(r.recoveredHours||0),0);
- let legacy=Math.max(0,Number(student.recoveredHours||0)-known),total=0;
+ const known=ordered.reduce((sum,r)=>sum+Number(r.recoveredHours||0),0),recordedHours=ordered.reduce((sum,r)=>sum+Number(r.hours||0),0);
+ let legacy=Math.max(0,Number(student.recoveredHours||0)-known);
  const rows=ordered.map((r,index)=>{
   const id=String(r.id||('rain-'+student.id+'-'+index)),scheduledClass=data.classes.find(c=>String(c.id)===String(r.originalClassId||''))||data.classes.find(c=>c.student===student.name&&c.date===r.date&&c.status==='Lluvia');
   const hours=Number(r.hours||0),explicit=Number(r.recoveredHours||0),oldAllocation=Math.min(Math.max(0,hours-explicit),legacy);
   legacy-=oldAllocation;
   const scheduled=scheduledRecoveriesForRain(id),completed=scheduled.filter(isRecoveryCompleted).reduce((sum,c)=>sum+recoveryAllocationHours(c,id),0);
-  const remaining=Math.min(Math.max(0,hours-explicit-oldAllocation-completed),Math.max(0,pendingHours(student)-total));total+=remaining;
+  const remaining=Math.max(0,hours-explicit-oldAllocation-completed);
   const future=scheduled.filter(c=>!isRecoveryCompleted(c)),reserved=future.reduce((sum,c)=>sum+recoveryAllocationHours(c,id),0);
   return {id,recordId:id,date:r.date||scheduledClass?.date||'',time:r.fixedTime||r.time||scheduledClass?.time||'',hours:remaining,originalHours:hours,availableHours:Math.max(0,remaining-reserved),scheduled:future,source:r};
  }).filter(r=>includeEmpty||r.hours>0);
- const unmatched=Math.max(0,pendingHours(student)-total),legacyId='legacy-'+student.id,scheduled=scheduledRecoveriesForRain(legacyId),future=scheduled.filter(c=>!isRecoveryCompleted(c)),reserved=future.reduce((sum,c)=>sum+recoveryAllocationHours(c,legacyId),0);
+ const aggregateExtra=Math.max(0,Number(student.rainHours||0)-recordedHours),legacyId='legacy-'+student.id,legacyScheduled=scheduledRecoveriesForRain(legacyId),completedLegacy=legacyScheduled.filter(isRecoveryCompleted).reduce((sum,c)=>sum+recoveryAllocationHours(c,legacyId),0),future=legacyScheduled.filter(c=>!isRecoveryCompleted(c)),reserved=future.reduce((sum,c)=>sum+recoveryAllocationHours(c,legacyId),0);
+ const unmatched=Math.max(0,aggregateExtra-legacy-completedLegacy);
  if(unmatched>0)rows.push({id:'unmatched-'+student.id,recordId:legacyId,date:'',time:'',hours:unmatched,originalHours:unmatched,availableHours:Math.max(0,unmatched-reserved),scheduled:future,source:null,unmatched:true});
  return rows;
 }
@@ -754,7 +765,7 @@ function openRainDebtOverview(studentId){
   const recentHtml=recentCompleted.length?'<div class="recovery-scheduled-list"><h4>Recuperaciones recientes</h4><div class="muted">Si alguna no se hizo, podés devolver sus horas.</div>'+recentCompleted.map(c=>{const date=c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}):'Sin fecha';return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+Number(c.duration||1).toLocaleString('es-AR')+' h · marcada como realizada</div></div><button type="button" class="btn secondary small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">No se hizo · devolver horas</button></div>';}).join('')+'</div>':'';
 const scheduledHtml=scheduled.length?'<div class="recovery-scheduled-list"><h4>Recuperaciones programadas</h4>'+scheduled.map(c=>{
    const date=c.date?new Date(c.date+'T12:00:00').toLocaleDateString('es-AR',{weekday:'short',day:'numeric',month:'short'}):'Sin fecha',duration=Number(c.duration??1);
-   return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+duration.toLocaleString('es-AR')+' h'+(entry.group?' · grupal':'')+'</div></div><div class="actions recovery-actions" style="margin:0"><button type="button" class="btn secondary small" onclick="editScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;,&quot;__all__&quot;)">Editar fecha, hora y duración</button><button type="button" class="btn danger small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">Borrar recuperación</button></div></div>';}).join('')+'</div>':'';
+   return '<div class="card row between recovery-scheduled"><div><b>'+escapePlanText(date)+' · '+escapePlanText(c.time||'')+'</b><div class="muted">'+duration.toLocaleString('es-AR')+' h'+(entry.group?' · grupal':'')+'</div>'+(recoveryHasDateBeforeOrigin(c)?'<div class="recovery-date-warning">La fecha está antes de la suspensión. Corregila o borrá este bloque.</div>':'')+'</div><div class="actions recovery-actions" style="margin:0"><button type="button" class="btn secondary small" onclick="editScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;,&quot;__all__&quot;)">Editar fecha, hora y duración</button><button type="button" class="btn danger small" onclick="deleteScheduledRecovery(&quot;'+escapePlanText(c.id)+'&quot;,&quot;'+escapePlanText(entry.primary.id)+'&quot;)">Borrar recuperación</button></div></div>';}).join('')+'</div>':'';
   const scheduleButton=pending>0?(available>0?'<details class="recovery-program"><summary class="btn small"><span class="recovery-summary-open">Preparar recuperación</span><span class="recovery-summary-close">Ocultar formulario</span></summary><form class="form recovery-program-form" data-action="save-recovery"><input type="hidden" name="studentId" value="'+escapePlanText(entry.primary.id)+'"><input type="hidden" name="rainId" value="'+escapePlanText(rainIds)+'"><label>Duración (horas)<input type="number" name="hours" min="0.5" step="0.5" max="'+available+'" value="'+available+'" required></label><label>Fecha programada<input type="date" name="date" value="'+weekDateKey(new Date())+'" required></label><label>Hora de recuperación<input type="time" name="time" required><small class="muted">Si coincide con el horario fijo del alumno, Calendar lo mostrará como una sola recuperación.</small></label><label>Detalle<input name="note" placeholder="Recuperación de clases suspendidas"></label><div class="actions"><button class="btn" type="submit">Confirmar recuperación</button></div></form></details>':'<span class="muted">Sin horas libres para programar</span>'): '';
   return '<div class="debt-student recovery-ledger"><div class="row between recovery-ledger-heading"><h3>'+escapePlanText(entry.label)+(entry.group?' · grupal':'')+'</h3></div><div class="card recovery-ledger-total"><div><span class="muted">Total pendiente</span><b>'+pending.toLocaleString('es-AR')+' h</b><small class="muted">'+available.toLocaleString('es-AR')+' h libres para programar</small></div>'+scheduleButton+'</div><div class="recovery-origins"><b>Suspensiones originales</b>'+(origins||'<div class="muted">No hay fechas de origen registradas.</div>')+'</div>'+scheduledHtml+recentHtml+'</div>';
  }).join('');
@@ -2543,6 +2554,7 @@ function currentStudentClassState(occurrenceId,studentId){
 async function setRecoveryClassStatus(id,value){
  const c=data.classes.find(item=>String(item.id)===String(id));
  if(!c||!c.plannedRecovery)return;
+ if(value==='done'&&recoveryHasDateBeforeOrigin(c)){alert('La fecha programada es anterior a la suspensión. Corregí la fecha antes de marcarla como realizada.');renderHomeStudents();return}
  if(value==='done'&&!isRecoveryCompleted({...c,status:'Recuperación'})){const end=recoveryEndTime(c);alert(end?'Todavía no pasó el horario de esta recuperación. Se podrá marcar como realizada después de las '+end.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})+'.':'Todavía no pasó la fecha programada de esta recuperación.');renderHomeStudents();return}
  const next=value==='cancel'?'Cancelada':value==='done'?'Recuperada':'Recuperación';
  if(String(c.status||'')===next)return;
