@@ -2225,9 +2225,9 @@ async function syncCalendarChanges(changes){
   await flushGoogleEventDeletionQueue();
   if(changes.cleanup)await cleanupGoogleOrphans();
   const ids=new Set(changes.classIds||[]);
-  for(const c of data.classes)if(ids.has(String(c.id)))await syncClassToGoogle(c);
   if(changes.fixedSchedules)await syncFixedSchedulesToGoogle();
   if(changes.fixedSuspensions)await syncFixedSuspensionsToGoogle();
+  for(const c of data.classes)if(ids.has(String(c.id)))await syncClassToGoogle(c);
   if(changes.activities){await syncActivitiesToGoogle();await syncSeasonalToGoogle();localStorage.setItem('mcSeasonalDedupVersion','2')}
   updateGoogleStatus();
   return true;
@@ -2641,19 +2641,13 @@ async function saveClassDate(e,occurrenceId,studentId,oldDate,time,duration){
   const fixedTargets=returningToFixed?members.map(member=>{const index=fixedScheduleIndexFor(member,newDate,newTime,c.duration||duration);return index<0?null:{member,index,id:'fixed-'+member.id+'-'+index+'-'+newDate}}).filter(Boolean):[];
   if(returningToFixed&&members.length&&fixedTargets.length===members.length){
    const conflict=findClassScheduleConflict(classNames,newDate,newTime,c.duration||duration,[c.id,...fixedTargets.map(x=>x.id)]);if(conflict){alertClassScheduleConflict(conflict);return}
-   try{
-    let eventId=c.googleEventId||null;
-    if(!eventId&&isUuid(c.id)){const row=await supabaseClient.from('clases').select('google_event_id').eq('id',c.id).maybeSingle();if(row.error)throw row.error;eventId=row.data?.google_event_id||null}
-    if(eventId)await queueGoogleEventDeletion(eventId);
-    if(isUuid(c.id)){const {error}=await supabaseClient.from('clases').delete().eq('id',c.id);if(error)throw error}
-    data.classes=data.classes.filter(x=>String(x.id)!==String(c.id));
-    data.fixedOverrides=data.fixedOverrides||[];
-    for(const target of fixedTargets){
-     data.fixedOverrides=data.fixedOverrides.filter(x=>String(x.fixedOccurrenceId||'')!==target.id);
-     data.fixedOverrides.push({id:target.id,fixedOccurrenceId:target.id,fixedStudentId:String(target.member.id),student:target.member.name,date:newDate,time:newTime,duration:Number(c.duration||duration||1),status:'normal',note:'Horario fijo restaurado desde Clases del mes',restoreOnce:true});
-    }
-    closeModal();renderAll();const saved=await save();if(saved!==false)showSaveNotice('Horario fijo restaurado a las '+newTime+'.');
-   }catch(error){alert('No se pudo restaurar el horario fijo: '+(error.message||error))}
+   c.date=newDate;c.time=newTime;
+   data.fixedOverrides=data.fixedOverrides||[];
+   for(const target of fixedTargets){
+    data.fixedOverrides=data.fixedOverrides.filter(x=>String(x.fixedOccurrenceId||'')!==target.id);
+    data.fixedOverrides.push({id:target.id,fixedOccurrenceId:target.id,fixedStudentId:String(target.member.id),student:target.member.name,date:newDate,time:newTime,duration:Number(c.duration||duration||1),status:'moved',note:'Clase fija representada por una instancia editable'});
+   }
+   closeModal();renderAll();const saved=await save();if(saved!==false)showSaveNotice('La clase quedó a las '+newTime+' y Calendar se va a actualizar.');
    return;
   }
   const conflict=findClassScheduleConflict(classNames,newDate,newTime,c.duration||duration,[c.id]);if(conflict){alertClassScheduleConflict(conflict);return}
@@ -2848,7 +2842,9 @@ let appEntered=false; async function enterApp(){
  try{oauthHandled=await handleGoogleOAuthCallback();if(oauthHandled)alert('Google Calendar conectado. Tus clases se sincronizarán automáticamente.')}
  catch(e){console.error('Google OAuth callback:',e);alert('No se pudo conectar Google Calendar: '+(e.message||e));window.history.replaceState({},document.title,window.location.pathname)}
  if(googleToken&&!oauthHandled&&localStorage.getItem(GOOGLE_SYNC_PENDING_KEY)!=='1'&&!localStorage.getItem('mcGoogleLastFullSyncAt'))queueGoogleCalendarSync(0,{full:true});
- if(googleToken&&(data.fixedOverrides||[]).some(x=>x.restoreOnce))queueGoogleCalendarSync(0,{fixedSuspensions:true});
+ const pendingClassIds=(data.classes||[]).filter(c=>String(c.date||'')>=localDateKey()&&!c.googleEventId).map(c=>String(c.id));
+ const pendingFixedSuspensions=(data.fixedOverrides||[]).some(x=>String(x.date||'')>=localDateKey()&&(!x.googleEventId||x.restoreOnce));
+ if(googleToken&&(pendingClassIds.length||pendingFixedSuspensions))queueGoogleCalendarSync(0,{classIds:pendingClassIds,fixedSuspensions:pendingFixedSuspensions});
  renderAll();
 }
 function initAuth(){hideAuthError();authLoading.style.display='none';authGate.style.display='flex'}
