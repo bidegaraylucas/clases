@@ -2636,7 +2636,27 @@ async function saveClassDate(e,occurrenceId,studentId,oldDate,time,duration){
   }
  }else{
   const c=data.classes.find(x=>String(x.id)===String(occurrenceId));if(!c){alert('No encontré esta clase para cambiar la fecha.');return}
-  const conflict=findClassScheduleConflict(classOverlapStudentNames(c),newDate,newTime,c.duration||duration,[c.id]);if(conflict){alertClassScheduleConflict(conflict);return}
+  const classNames=classOverlapStudentNames(c),members=classNames.map(name=>data.students.find(st=>String(st.name)===String(name))).filter(Boolean);
+  const returningToFixed=String(c.note||'').includes('Clase reprogramada desde horario fijo')&&newDate===String(c.date)&&!['Lluvia','Cancelada'].includes(String(c.status||''));
+  const fixedTargets=returningToFixed?members.map(member=>{const index=fixedScheduleIndexFor(member,newDate,newTime,c.duration||duration);return index<0?null:{member,index,id:'fixed-'+member.id+'-'+index+'-'+newDate}}).filter(Boolean):[];
+  if(returningToFixed&&members.length&&fixedTargets.length===members.length){
+   const conflict=findClassScheduleConflict(classNames,newDate,newTime,c.duration||duration,[c.id,...fixedTargets.map(x=>x.id)]);if(conflict){alertClassScheduleConflict(conflict);return}
+   try{
+    let eventId=c.googleEventId||null;
+    if(!eventId&&isUuid(c.id)){const row=await supabaseClient.from('clases').select('google_event_id').eq('id',c.id).maybeSingle();if(row.error)throw row.error;eventId=row.data?.google_event_id||null}
+    if(eventId)await queueGoogleEventDeletion(eventId);
+    if(isUuid(c.id)){const {error}=await supabaseClient.from('clases').delete().eq('id',c.id);if(error)throw error}
+    data.classes=data.classes.filter(x=>String(x.id)!==String(c.id));
+    data.fixedOverrides=data.fixedOverrides||[];
+    for(const target of fixedTargets){
+     data.fixedOverrides=data.fixedOverrides.filter(x=>String(x.fixedOccurrenceId||'')!==target.id);
+     data.fixedOverrides.push({id:target.id,fixedOccurrenceId:target.id,fixedStudentId:String(target.member.id),student:target.member.name,date:newDate,time:newTime,duration:Number(c.duration||duration||1),status:'normal',note:'Horario fijo restaurado desde Clases del mes',restoreOnce:true});
+    }
+    closeModal();renderAll();const saved=await save();if(saved!==false)showSaveNotice('Horario fijo restaurado a las '+newTime+'.');
+   }catch(error){alert('No se pudo restaurar el horario fijo: '+(error.message||error))}
+   return;
+  }
+  const conflict=findClassScheduleConflict(classNames,newDate,newTime,c.duration||duration,[c.id]);if(conflict){alertClassScheduleConflict(conflict);return}
   c.date=newDate;c.time=newTime;
   for(const row of [...(data.rain||[]),...(data.cancellations||[])])if(String(row.originalClassId||'')===String(c.id)){row.date=newDate;row.time=newTime;if(row.fixedTime)row.fixedTime=newTime}
  }
